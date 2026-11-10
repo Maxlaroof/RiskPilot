@@ -1,0 +1,47 @@
+import pandas as pd
+import yfinance as yf
+
+def load_prices(tickers, period):
+    data = yf.download(
+        tickers=list(tickers),
+        period=period,
+        interval="1d",
+        auto_adjust=True,
+        group_by="column",
+        progress=False,
+        timeout=20,
+    )
+
+    if data is None or data.empty:
+        raise ValueError(
+            "No prices received. Check your connection and tickers."
+        )
+
+    if "Close" not in data.columns:
+        raise ValueError("Closing prices are missing from the response.")
+
+    prices = data["Close"]
+
+    # Keep a table even when the portfolio contains only one asset
+    if isinstance(prices, pd.Series):
+        prices = prices.to_frame(name=tickers[0])
+
+    # Restore the requested asset order and detect missing assets
+    prices = prices.reindex(columns=list(tickers))
+    missing = prices.columns[prices.isna().all()].tolist()
+
+    if missing:
+        raise ValueError(
+            f"No prices available for: {', '.join(missing)}. "
+            "Check the symbols or try again later."
+        )
+
+    # Treat invalid prices as missing values
+    prices = prices.where(
+        (prices > 0) & (prices < float("inf"))
+    )
+
+    if (prices.count() < 3).any():
+        raise ValueError("Insufficient valid prices for some assets.")
+
+    return prices.sort_index()

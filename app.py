@@ -1,0 +1,249 @@
+import streamlit as st
+import pandas as pd
+from market_data import load_prices
+from portfolio import calculate_portfolio_returns
+from risk import (
+    calculate_historical_var,
+    calculate_parametric_var,
+    calculate_historical_es,
+    calculate_monte_carlo_var,
+)
+from performance import (
+    calculate_cumulative_returns,
+    calculate_annualized_return,
+    calculate_annualized_volatility,
+    calculate_drawdowns,
+)
+
+st.set_page_config(
+    page_title="RiskPilot",
+    page_icon="📊",
+    layout="wide"
+)
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def cached_load_prices(tickers, period):
+    return load_prices(tickers, period)
+
+st.title("RiskPilot")
+st.subheader("AI-Powered Portfolio Risk Management")
+
+st.write("Analyze portfolio performance and financial risks.")
+
+# Portfolio configuration
+st.header("Portfolio Configuration")
+
+# Default portfolio
+portfolio = pd.DataFrame({
+    "Ticker": ["SPY", "QQQ", "IEF", "GLD"],
+    "Weight (%)": [40.0, 25.0, 20.0, 15.0]
+})
+
+# Interactive portfolio editor
+edited_portfolio = st.data_editor(
+    portfolio,
+    num_rows="dynamic",
+    width="stretch",
+    hide_index=True
+)
+
+# Risk configuration
+st.header("Risk Parameters")
+
+period_labels = {"1y": "1 year", "2y": "2 years", "5y": "5 years"}
+period = st.selectbox(
+    "Price History",
+    options=list(period_labels),
+    index=1,
+    format_func=period_labels.get,
+)
+
+confidence = st.selectbox(
+    "VaR Confidence Level",
+    [0.95, 0.99],
+    format_func=lambda x: f"{x:.0%}",
+)
+
+# Clean the values entered in the table
+ticker_column = (
+    edited_portfolio["Ticker"].fillna("").astype(str).str.strip().str.upper()
+)
+weight_column = pd.to_numeric(edited_portfolio["Weight (%)"], errors="coerce")
+
+# Validate the portfolio before downloading prices
+if edited_portfolio.empty or ticker_column.eq("").any():
+    st.error("Enter a ticker on every row.")
+    st.stop()
+
+if ticker_column.duplicated().any():
+    st.error("Each ticker must appear only once.")
+    st.stop()
+
+if not weight_column.between(0, 100).all():
+    st.error("Each weight must be a number between 0 and 100%.")
+    st.stop()
+
+total_weight = weight_column.sum()
+st.write(f"Total allocation: {total_weight:.2f}%")
+
+if abs(total_weight - 100) > 0.0001:
+    st.error("Allocation must total 100%.")
+    st.stop()
+
+st.success("Portfolio allocation is valid!")
+
+# Prepare the inputs for the next step
+active_assets = weight_column.gt(0)
+tickers = ticker_column[active_assets].tolist()
+weights = pd.Series(
+    data=(weight_column[active_assets] / total_weight).to_numpy(),
+    index=tickers,
+    name="weight",
+)
+
+st.write("Weights prepared for calculations")
+st.dataframe(weights)
+
+st.header("Historical Prices")
+
+try:
+    with st.spinner("Downloading market prices..."):
+        prices = cached_load_prices(tuple(tickers), period)
+except Exception as error:
+    st.error(f"Unable to load market data: {error}")
+    st.stop()
+
+st.dataframe(prices.tail(10), width="stretch")
+
+st.caption(
+    f"{len(prices)} price rows retrieved. "
+    "Showing the last 10 rows of adjusted closing prices."
+)
+
+st.header("Portfolio Returns")
+
+# Calculate daily asset returns without filling missing prices
+daily_returns = prices.pct_change(fill_method=None)
+
+# Keep dates with a valid return for every asset
+daily_returns = daily_returns.dropna(how="any")
+
+if len(daily_returns) < 2:
+    st.error("Not enough shared price history to calculate returns.")
+    st.stop()
+
+# Use the existing portfolio module
+portfolio_returns = calculate_portfolio_returns(
+    daily_returns,
+    weights,
+)
+
+st.dataframe(
+    portfolio_returns.tail(10).to_frame("Portfolio daily return")
+    .style.format("{:.2%}"),
+    width="stretch",
+)
+
+st.caption(
+    f"{len(portfolio_returns)} daily returns available for risk calculations."
+)
+
+st.header("Portfolio Risk")
+
+historical_var = calculate_historical_var(
+    portfolio_returns, confidence=confidence
+)
+
+parametric_var = calculate_parametric_var(
+    portfolio_returns, confidence=confidence
+)
+
+historical_es = calculate_historical_es(
+    portfolio_returns, confidence=confidence
+)
+
+monte_carlo_var = calculate_monte_carlo_var(
+    daily_returns,
+    weights,
+    confidence=confidence,
+    num_simulations=10000,
+    seed=42,
+)
+
+col1, col2, col3, col4 = st.columns(4)
+
+col1.metric("Historical VaR", f"{historical_var:.2%}")
+col2.metric("Parametric VaR", f"{parametric_var:.2%}")
+col3.metric("Historical ES", f"{historical_es:.2%}")
+col4.metric("Monte Carlo VaR", f"{monte_carlo_var:.2%}")
+
+st.caption(
+    f"Daily risk estimates · Confidence level: {confidence:.0%} · "
+    f"{len(portfolio_returns)} historical returns · "
+    "10,000 Monte Carlo simulations"
+)
+
+st.header("Portfolio Performance")
+
+# Compound daily returns over the selected history
+cumulative_returns = calculate_cumulative_returns(portfolio_returns)
+
+st.metric(
+    "Cumulative Return",
+    f"{cumulative_returns.iloc[-1]:.2%}",
+)
+
+# Convert decimal returns to percentages for the chart
+performance_chart = (
+    cumulative_returns.mul(100)
+    .to_frame("Cumulative return (%)")
+)
+
+st.line_chart(performance_chart)
+
+st.caption(
+    "Compounded performance over the available return dates. "
+    "Assumes daily rebalancing to the selected weights, "
+    "without transaction costs."
+)
+
+annualized_return = calculate_annualized_return(portfolio_returns)
+
+annualized_volatility = calculate_annualized_volatility(portfolio_returns)
+
+return_col, volatility_col = st.columns(2)
+
+return_col.metric(
+    "Annualized Return",
+    f"{annualized_return:.2%}",
+)
+
+volatility_col.metric(
+    "Annualized Volatility",
+    f"{annualized_volatility:.2%}",
+)
+
+st.caption(
+    "Annualization assumes 252 trading sessions per year. "
+    "Calculated from the available daily portfolio returns."
+)
+
+st.header("Portfolio Drawdown")
+
+drawdowns = calculate_drawdowns(portfolio_returns)
+maximum_drawdown = drawdowns.min()
+
+st.metric(
+    "Maximum Drawdown",
+    f"{maximum_drawdown:.2%}",
+)
+
+st.line_chart(
+    drawdowns.mul(100).to_frame("Drawdown (%)")
+)
+
+st.caption(
+    "Decline from the highest portfolio value reached so far, "
+    "including the initial capital. "
+    "Calculated over the available return dates."
+)
