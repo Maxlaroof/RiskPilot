@@ -39,3 +39,23 @@ jobs:
 
       - name: Build Docker image
         run: docker build -t riskpilot:ci .
+      
+      - name: Check container startup
+        timeout-minutes: 2
+        run: |
+          docker run -d \
+            --name riskpilot-ci \
+            -p 127.0.0.1:8501:8501 \
+            riskpilot:ci
+
+          trap 'docker logs riskpilot-ci; docker rm -f riskpilot-ci' EXIT
+
+          curl --fail --show-error \
+            --retry 20 \
+            --retry-delay 2 \
+            --retry-all-errors \
+            --connect-timeout 2 \
+            --max-time 3 \
+            http://127.0.0.1:8501/_stcore/health
+
+          echo "Streamlit startup check passed"
