@@ -14,6 +14,7 @@ from performance import (
     calculate_annualized_volatility,
     calculate_drawdowns,
 )
+from backtesting import backtest_historical_var
 
 st.set_page_config(
     page_title="RiskPilot",
@@ -247,3 +248,47 @@ st.caption(
     "including the initial capital. "
     "Calculated over the available return dates."
 )
+
+st.header("Historical VaR Backtesting")
+
+backtest_window = 252
+
+if len(portfolio_returns) <= backtest_window:
+    st.info(
+        "Backtesting requires more than 252 daily returns. "
+        "Select a longer price history."
+    )
+else:
+    backtest = backtest_historical_var(
+        portfolio_returns,
+        window=backtest_window,
+        confidence=confidence,
+    )
+
+    exception_count = int(backtest["exception"].sum())
+    exception_rate = backtest["exception"].mean()
+    expected_rate = 1 - confidence
+
+    days_col, exceptions_col, observed_col, expected_col = st.columns(4)
+
+    days_col.metric("Days evaluated", len(backtest))
+    exceptions_col.metric("VaR exceptions", exception_count)
+    observed_col.metric("Observed exception rate", f"{exception_rate:.2%}")
+    expected_col.metric("Nominal exception rate", f"{expected_rate:.2%}")
+
+    st.line_chart(
+        backtest[["loss", "var"]]
+        .mul(100)
+        .rename(columns={
+            "loss": "Daily loss (%)",
+            "var": "Historical VaR (%)",
+        })
+    )
+
+    st.caption(
+        f"Each daily VaR uses only the previous {backtest_window} returns. "
+        "An exception occurs when the daily loss exceeds VaR. "
+        "Negative losses represent gains. "
+        "The nominal exception rate is a reference, not a guarantee "
+        "or a statistical validation of the model."
+    )
