@@ -14,7 +14,7 @@ from performance import (
     calculate_annualized_volatility,
     calculate_drawdowns,
 )
-from backtesting import backtest_historical_var
+from backtesting import backtest_historical_var, kupiec_test
 
 st.set_page_config(
     page_title="RiskPilot",
@@ -291,4 +291,49 @@ else:
         "Negative losses represent gains. "
         "The nominal exception rate is a reference, not a guarantee "
         "or a statistical validation of the model."
+    )
+
+    st.subheader("VaR Coverage — Kupiec Test")
+
+    significance = 0.05
+
+    coverage = kupiec_test(
+        exception_count=exception_count,
+        observation_count=len(backtest),
+        confidence=confidence,
+        significance=significance,
+    )
+
+    statistic_col, pvalue_col, expected_count_col = st.columns(3)
+
+    statistic_col.metric(
+        "Kupiec statistic",
+        f"{coverage['statistic']:.3f}",
+    )
+    pvalue_col.metric(
+        "Approximate p-value",
+        f"{coverage['p_value']:.4f}",
+    )
+    expected_count_col.metric(
+        "Expected exceptions",
+        f"{coverage['expected_exceptions']:.2f}",
+    )
+
+    if coverage["reject_null"]:
+        st.warning(
+            "Nominal coverage rejected at the 5% significance level. "
+            "The observed exception frequency differs significantly "
+            "from the nominal rate under the test assumptions."
+        )
+    else:
+        st.info(
+            "Nominal coverage not rejected at the 5% significance level. "
+            "This does not establish that the risk model is reliable."
+        )
+
+    st.caption(
+        "Kupiec tests overall exception frequency, not independence "
+        "or clustering over time. Its p-value uses an asymptotic "
+        "chi-square approximation, which can be unreliable in small "
+        "samples or when expected exceptions are rare."
     )
