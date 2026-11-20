@@ -16,6 +16,8 @@ from performance import (
 )
 from backtesting import backtest_historical_var, kupiec_test
 
+from stress import calculate_stress_impact
+
 st.set_page_config(
     page_title="RiskPilot",
     page_icon="📊",
@@ -337,3 +339,66 @@ else:
         "chi-square approximation, which can be unreliable in small "
         "samples or when expected exceptions are rare."
     )
+
+st.header("Portfolio Stress Testing")
+
+st.write(
+    "Enter a hypothetical price change for each asset. "
+    "For example, -10 means a 10% decline."
+)
+
+stress_inputs = pd.DataFrame({
+    "Ticker": weights.index.tolist(),
+    "Shock (%)": [0.0] * len(weights),
+})
+
+edited_stress = st.data_editor(
+    stress_inputs,
+    hide_index=True,
+    width="stretch",
+    num_rows="fixed",
+    disabled=["Ticker"],
+    column_config={
+        "Shock (%)": st.column_config.NumberColumn(
+            "Shock (%)",
+            min_value=-100.0,
+            step=1.0,
+            required=True,
+        ),
+    },
+)
+
+shocks = pd.Series(
+    pd.to_numeric(
+        edited_stress["Shock (%)"],
+        errors="coerce",
+    ).to_numpy() / 100,
+    index=edited_stress["Ticker"],
+)
+
+try:
+    stress_result = calculate_stress_impact(weights, shocks)
+except ValueError as error:
+    st.error(f"Check the scenario: {error}")
+else:
+    scenario_return = stress_result["contribution"].sum()
+
+    st.metric(
+        "Portfolio return under scenario",
+        f"{scenario_return:.2%}",
+    )
+
+    st.dataframe(
+        stress_result.mul(100).rename(columns={
+            "weight": "Weight (%)",
+            "shock": "Shock (%)",
+            "contribution": "Contribution (percentage points)",
+        }).style.format("{:.2f}"),
+        width="stretch",
+    )
+
+st.caption(
+    "Hypothetical scenario, not a forecast or a probability estimate. "
+    "Uses portfolio weights before the shocks, with no trading "
+    "during the scenario and no transaction costs."
+)
