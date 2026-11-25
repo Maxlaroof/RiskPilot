@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -58,6 +59,12 @@ def test_app_displays_portfolio_analysis(monkeypatch):
         assert expected_labels.issubset(metrics)
         assert metrics["Cumulative Return"] == "5.00%"
         assert metrics["Maximum Drawdown"] == "-10.00%"
+
+        report = json.loads(app.json[0].value)
+        assert report["report_type"] == "portfolio_performance"
+        assert report["history"]["return_observations"] == 3
+        assert abs(report["performance"]["cumulative_return"] - 0.05) < 1e-10
+        assert len(app.get("download_button")) == 1
 
     finally:
         st.cache_data.clear()

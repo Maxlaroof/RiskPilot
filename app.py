@@ -1,3 +1,4 @@
+import json
 import streamlit as st
 import pandas as pd
 from market_data import load_prices
@@ -17,6 +18,7 @@ from performance import (
 from backtesting import backtest_historical_var, kupiec_test
 
 from stress import calculate_stress_impact
+from reporting import build_performance_report
 
 st.set_page_config(
     page_title="RiskPilot",
@@ -402,3 +404,28 @@ st.caption(
     "Uses portfolio weights before the shocks, with no trading "
     "during the scenario and no transaction costs."
 )
+
+st.header("Performance Report")
+
+try:
+    performance_report = build_performance_report(
+        weights=weights,
+        portfolio_returns=portfolio_returns,
+        cumulative_return=cumulative_returns.iloc[-1],
+        annualized_return=annualized_return,
+        annualized_volatility=annualized_volatility,
+        maximum_drawdown=maximum_drawdown,
+    )
+    report_json = json.dumps(performance_report, indent=2, allow_nan=False)
+except ValueError as exc:
+    st.error(f"Unable to generate performance report: {exc}")
+else:
+    with st.expander("Preview performance report"):
+        st.json(performance_report)
+
+    st.download_button(
+        "Download performance report (JSON)",
+        data=report_json,
+        file_name="riskpilot_performance_report.json",
+        mime="application/json",
+    )
