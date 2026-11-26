@@ -28,6 +28,13 @@ from reporting import (
     build_analysis_prompt,
 )
 
+from reporting import (
+    build_performance_report,
+    build_risk_report,
+    build_analysis_prompt,
+    build_factual_summary,
+)
+
 st.set_page_config(
     page_title="RiskPilot",
     page_icon="📊",
@@ -449,7 +456,11 @@ else:
         file_name="riskpilot_analysis_request.txt",
         mime="text/plain",
     )
-    
+
+    st.subheader("Factual Portfolio Summary")
+    st.text(build_factual_summary(performance_report))
+    st.caption("Generated from calculated metrics using fixed definitions.")
+
     st.download_button(
         "Download performance report (JSON)",
         data=report_json,

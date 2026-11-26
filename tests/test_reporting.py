@@ -116,3 +116,46 @@ def test_analysis_prompt_preserves_report():
 def test_analysis_prompt_requires_risk():
     with pytest.raises(ValueError):
         build_analysis_prompt({"performance": {}})
+
+from reporting import build_factual_summary
+
+
+def summary_report():
+    return {
+        "performance": {
+            "cumulative_return": 0.2315,
+            "annualized_return": 0.1106,
+            "annualized_volatility": 0.1422,
+            "maximum_drawdown": -0.129,
+        },
+        "risk": {
+            "confidence_level": 0.95,
+            "horizon": "one_trading_day",
+            "units": "decimal_losses",
+            "metrics": {
+                "historical_var": 0.0132,
+                "parametric_var": 0.0143,
+                "monte_carlo_var": 0.0142,
+                "historical_es": 0.0205,
+            },
+        },
+    }
+
+
+def test_factual_summary_formats_metrics():
+    text = build_factual_summary(summary_report())
+    for expected in [
+        "Rendement cumulé : 23,15%",
+        "Drawdown maximal : -12,90%",
+        "VaR Monte Carlo : 1,42%",
+        "ES historique : 2,05%",
+        "confiance : 95,00%",
+    ]:
+        assert expected in text
+
+
+def test_factual_summary_rejects_nonfinite_value():
+    report = summary_report()
+    report["performance"]["cumulative_return"] = float("nan")
+    with pytest.raises(ValueError, match="finite"):
+        build_factual_summary(report)
