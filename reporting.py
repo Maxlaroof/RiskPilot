@@ -48,3 +48,25 @@ def build_performance_report(
             "Results depend on the available market data.",
         ],
     }
+
+def build_risk_report(*, confidence, historical_var, parametric_var,
+                      historical_es, monte_carlo_var):
+    metrics = {
+        "historical_var": float(historical_var),
+        "parametric_var": float(parametric_var),
+        "historical_es": float(historical_es),
+        "monte_carlo_var": float(monte_carlo_var),
+    }
+    confidence = float(confidence)
+
+    if not 0 < confidence < 1:
+        raise ValueError("Confidence must be between 0 and 1.")
+    if not all(math.isfinite(value) for value in metrics.values()):
+        raise ValueError("Risk metrics must contain only finite values.")
+
+    return {
+        "confidence_level": confidence,
+        "horizon": "one_trading_day",
+        "units": "decimal_losses",
+        "metrics": metrics,
+    }

@@ -20,6 +20,8 @@ from backtesting import backtest_historical_var, kupiec_test
 from stress import calculate_stress_impact
 from reporting import build_performance_report
 
+from reporting import build_performance_report, build_risk_report
+
 st.set_page_config(
     page_title="RiskPilot",
     page_icon="📊",
@@ -416,6 +418,16 @@ try:
         annualized_volatility=annualized_volatility,
         maximum_drawdown=maximum_drawdown,
     )
+
+    performance_report["risk"] = build_risk_report(
+        confidence=confidence,
+        historical_var=historical_var,
+        parametric_var=parametric_var,
+        historical_es=historical_es,
+        monte_carlo_var=monte_carlo_var,
+    )
+
+
     report_json = json.dumps(performance_report, indent=2, allow_nan=False)
 except ValueError as exc:
     st.error(f"Unable to generate performance report: {exc}")

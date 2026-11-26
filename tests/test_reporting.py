@@ -61,3 +61,40 @@ def test_performance_report_rejects_non_finite_metrics(invalid_value):
             annualized_volatility=0.15,
             maximum_drawdown=-0.02,
         )
+
+from reporting import build_risk_report
+
+
+def test_risk_report_preserves_results():
+    report = build_risk_report(
+        confidence=0.95,
+        historical_var=0.02,
+        parametric_var=0.018,
+        historical_es=0.03,
+        monte_carlo_var=0.019,
+    )
+    assert report["confidence_level"] == 0.95
+    assert report["horizon"] == "one_trading_day"
+    assert report["metrics"] == {
+        "historical_var": 0.02,
+        "parametric_var": 0.018,
+        "historical_es": 0.03,
+        "monte_carlo_var": 0.019,
+    }
+    assert json.loads(json.dumps(report, allow_nan=False)) == report
+
+
+@pytest.mark.parametrize("confidence,value", [
+    (1.0, 0.02),
+    (0.95, float("nan")),
+    (0.95, float("inf")),
+])
+def test_risk_report_rejects_invalid_values(confidence, value):
+    with pytest.raises(ValueError):
+        build_risk_report(
+            confidence=confidence,
+            historical_var=value,
+            parametric_var=0.018,
+            historical_es=0.03,
+            monte_carlo_var=0.019,
+        )
