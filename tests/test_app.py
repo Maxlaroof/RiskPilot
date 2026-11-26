@@ -64,7 +64,7 @@ def test_app_displays_portfolio_analysis(monkeypatch):
         assert report["report_type"] == "portfolio_performance"
         assert report["history"]["return_observations"] == 3
         assert abs(report["performance"]["cumulative_return"] - 0.05) < 1e-10
-        assert len(app.get("download_button")) == 1
+        assert len(app.get("download_button")) == 2
 
     finally:
         st.cache_data.clear()

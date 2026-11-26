@@ -98,3 +98,21 @@ def test_risk_report_rejects_invalid_values(confidence, value):
             historical_es=0.03,
             monte_carlo_var=0.019,
         )
+
+from reporting import build_analysis_prompt
+
+
+def test_analysis_prompt_preserves_report():
+    report = {
+        "performance": {"cumulative_return": 0.12},
+        "risk": {"confidence_level": 0.95},
+    }
+    prompt = build_analysis_prompt(report)
+    payload = prompt.split("DONNÉES JSON :\n", 1)[1]
+    assert json.loads(payload) == report
+    assert "La VaR ne constitue pas une perte maximale" in prompt
+
+
+def test_analysis_prompt_requires_risk():
+    with pytest.raises(ValueError):
+        build_analysis_prompt({"performance": {}})

@@ -22,6 +22,12 @@ from reporting import build_performance_report
 
 from reporting import build_performance_report, build_risk_report
 
+from reporting import (
+    build_performance_report,
+    build_risk_report,
+    build_analysis_prompt,
+)
+
 st.set_page_config(
     page_title="RiskPilot",
     page_icon="📊",
@@ -435,6 +441,15 @@ else:
     with st.expander("Preview performance report"):
         st.json(performance_report)
 
+        analysis_prompt = build_analysis_prompt(performance_report)
+
+    st.download_button(
+        "Download analysis request (TXT)",
+        data=analysis_prompt,
+        file_name="riskpilot_analysis_request.txt",
+        mime="text/plain",
+    )
+    
     st.download_button(
         "Download performance report (JSON)",
         data=report_json,
