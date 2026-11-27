@@ -2,6 +2,8 @@ import math
 
 import json
 
+import re
+
 
 def build_performance_report(
     *,
@@ -146,3 +148,29 @@ def build_factual_summary(report):
         "Le niveau de confiance n'est pas la probabilité de subir une perte.",
         "Ces résultats historiques ne prédisent pas les performances futures.",
     ])
+
+def validate_draft_numbers(draft, report):
+    """Reject missing, unexpected or incorrectly signed percentages."""
+    if not isinstance(draft, str) or not draft.strip():
+        raise ValueError("Empty AI draft.")
+
+    pattern = r"[-+]?\d+(?:[.,]\d+)?\s*%"
+
+    def normalize(text):
+        return text.replace("−", "-").replace(",", ".")
+
+    reference = normalize(build_factual_summary(report))
+    normalized = normalize(draft)
+
+    def percentages(text):
+        return {
+            float(value[:-1].strip())
+            for value in re.findall(pattern, text)
+        }
+
+    if percentages(normalized) != percentages(reference):
+        raise ValueError("AI draft rejected: inconsistent percentages.")
+
+    remaining = re.sub(pattern, "", normalized)
+    if re.search(r"\d", remaining):
+        raise ValueError("AI draft rejected: unsupported numerical claims.")
