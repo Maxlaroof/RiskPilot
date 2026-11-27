@@ -40,6 +40,11 @@ jobs:
 
       - name: Build Docker image
         run: docker build -t riskpilot:ci .
+
+      - name: Check application imports inside Docker
+        run: |
+          docker run --rm riskpilot:ci python -c \
+            "import market_data, portfolio, risk, performance, backtesting, stress, reporting, llm_client"
       
       - name: Check container startup
         timeout-minutes: 2
