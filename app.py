@@ -33,7 +33,13 @@ from reporting import (
     build_risk_report,
     build_analysis_prompt,
     build_factual_summary,
+    validate_draft_numbers,
 )
+
+import os
+from llm_client import generate_local_comment
+
+
 
 st.set_page_config(
     page_title="RiskPilot",
@@ -460,6 +466,25 @@ else:
     st.subheader("Factual Portfolio Summary")
     st.text(build_factual_summary(performance_report))
     st.caption("Generated from calculated metrics using fixed definitions.")
+
+    if os.getenv("RISKPILOT_LOCAL_LLM") == "1":
+        st.subheader("Experimental AI Draft")
+        st.warning(
+            "Unvalidated AI draft: may contain factual or financial errors. "
+            "Check against the factual summary above."
+        )
+
+        if st.button("Generate local AI draft", key="generate_ai_draft"):
+            try:
+                with st.spinner("Generating locally..."):
+                    draft = generate_local_comment(
+                        build_analysis_prompt(performance_report)
+                    )
+                    validate_draft_numbers(draft, performance_report)
+            except (RuntimeError, ValueError) as exc:
+                st.error(str(exc))
+            else:
+                st.text(draft)
 
     st.download_button(
         "Download performance report (JSON)",

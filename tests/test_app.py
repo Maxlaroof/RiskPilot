@@ -5,6 +5,8 @@ import pandas as pd
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
+from reporting import build_factual_summary
+
 
 def test_app_displays_portfolio_analysis(monkeypatch):
     dates = pd.date_range("2025-01-06", periods=4)
@@ -56,6 +58,38 @@ def test_app_displays_portfolio_analysis(monkeypatch):
             "Maximum Drawdown",
         }
 
+        report = json.loads(app.json[0].value)
+        expected_draft = build_factual_summary(report)
+
+        monkeypatch.setenv("RISKPILOT_LOCAL_LLM", "1")
+        monkeypatch.setattr(
+            "llm_client.generate_local_comment",
+            lambda prompt: expected_draft,
+        )
+        app.run()
+        app.button(key="generate_ai_draft").click().run()
+
+        assert len(app.exception) == 0
+        assert len(app.error) == 0
+        assert sum(item.value == expected_draft for item in app.text) == 2
+
+        invalid_draft = expected_draft + "\nPrévision inventée : 999,99%"
+
+        monkeypatch.setattr(
+            "llm_client.generate_local_comment",
+            lambda prompt: invalid_draft,
+        )
+        app.run()
+        app.button(key="generate_ai_draft").click().run()
+
+        assert len(app.exception) == 0
+        assert len(app.error) == 1
+        assert app.error[0].value == (
+            "AI draft rejected: inconsistent percentages."
+        )
+        assert all(item.value != invalid_draft for item in app.text)
+        assert any(item.value == expected_draft for item in app.text)
+
         assert expected_labels.issubset(metrics)
         assert metrics["Cumulative Return"] == "5.00%"
         assert metrics["Maximum Drawdown"] == "-10.00%"
@@ -68,3 +102,4 @@ def test_app_displays_portfolio_analysis(monkeypatch):
 
     finally:
         st.cache_data.clear()
+

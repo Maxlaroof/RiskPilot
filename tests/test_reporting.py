@@ -5,6 +5,8 @@ import pytest
 
 from reporting import build_performance_report
 
+from reporting import validate_draft_numbers
+
 
 def test_performance_report_preserves_results_and_exports_to_json():
     weights = pd.Series({"SPY": 0.75, "GLD": 0.25})
@@ -159,3 +161,19 @@ def test_factual_summary_rejects_nonfinite_value():
     report["performance"]["cumulative_return"] = float("nan")
     with pytest.raises(ValueError, match="finite"):
         build_factual_summary(report)
+
+def test_draft_numbers_accept_factual_summary():
+    report = summary_report()
+    validate_draft_numbers(build_factual_summary(report), report)
+
+
+@pytest.mark.parametrize("old,new", [
+    ("-12,90%", "12,90%"),
+    ("ES historique : 2,05%", ""),
+    ("23,15%", "25,00%"),
+])
+def test_draft_numbers_reject_inconsistencies(old, new):
+    report = summary_report()
+    draft = build_factual_summary(report).replace(old, new)
+    with pytest.raises(ValueError):
+        validate_draft_numbers(draft, report)
