@@ -12,7 +12,7 @@ RUN python -m pip install --no-cache-dir -r requirements.txt \
 
 RUN useradd --create-home --uid 10001 appuser
 
-COPY app.py market_data.py portfolio.py risk.py performance.py backtesting.py stress.py reporting.py ./
+COPY app.py market_data.py portfolio.py risk.py performance.py backtesting.py stress.py reporting.py llm_client.py ./
 
 USER appuser
 
