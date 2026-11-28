@@ -6,8 +6,12 @@
 - Conserver ce suivi unique ; mise à jour seulement aux jalons significatifs.
 
 ## Suivi
-- Objectif : application professionnelle de risque de portefeuille avec rapports LLM, Docker et Azure.
-- Terminé : calculs risque/performance, backtesting/Kupiec, stress, Docker, CI/GHCR et déploiement Azure.
-- Terminé localement : rapport de performance structuré, aperçu et export JSON Streamlit ; 28 tests réussis.
-- Suite : publier le commit du rapport, vérifier la CI, puis mettre à jour Azure ; contrôle manuel du téléchargement encore à faire.
-- Blocage : aucun connu. Azure Students ; éviter toute offre payante.
+- Objectif : projet professionnel Python/LLM/Docker/Azure, zéro dépense personnelle.
+- Terminé : moteur financier, backtesting/Kupiec, stress, rapports JSON/TXT, synthèse factuelle, Docker, CI/GHCR et Azure.
+- IA locale : Ollama qwen2.5:3b, client Python, Streamlit et validation structurée des indicateurs ; commentaire expérimental.
+- Validation : 59 tests réussis, CI verte, Azure vérifié ; IA désactivée sur Azure.
+- En cours : actualisation du README et de ce suivi.
+- Suite : évaluation systématique des commentaires LLM, puis déploiement automatisé et infrastructure reproductible.
+- Limite : validation numérique ≠ validation du sens financier.
+
+- Mode pédagogique : fournir le code, son emplacement et les commandes ; aucune modification directe ni publication sans demande explicite.

@@ -9,8 +9,12 @@ RiskPilot explores the full engineering workflow behind a financial
 analytics application: market data retrieval, portfolio calculations,
 automated testing, containerization and cloud deployment.
 
-The current version provides quantitative portfolio analytics.
-LLM-assisted analysis is planned and is not yet implemented.
+RiskPilot provides quantitative analytics and an experimental local
+LLM workflow using Ollama (qwen2.5:3b).
+Python generates the factual summary. LLM metrics are checked by name
+against calculated values before commentary is displayed.
+These checks do not validate the financial meaning of the commentary.
+The Azure demo keeps the experimental LLM feature disabled.
 
 ## Live demo
 
@@ -32,6 +36,11 @@ Demo availability depends on the project's student cloud credits.
 - Monte Carlo VaR using simulated asset returns.
 - Cumulative return and annualized performance indicators.
 - Drawdown chart and maximum drawdown.
+- Rolling historical VaR backtesting and Kupiec coverage test.
+- Hypothetical stress scenarios with per-asset contributions.
+- Structured JSON report and downloadable analysis prompt.
+- Factual summary generated using fixed definitions.
+- Optional local AI commentary with structured metric validation.
 
 ## Architecture
 
@@ -68,9 +77,11 @@ From the project directory:
     python -m pip install -r requirements-dev.txt
     python -m pytest -v
 
-The current suite contains 15 tests covering portfolio calculations,
-risk metrics, performance, selected market-data failure cases and
-the Streamlit interface.
+The current suite contains 59 tests covering financial calculations,
+market-data checks, backtesting, stress scenarios, reporting,
+the Ollama client, structured metric validation and Streamlit integration.
+LLM calls are mocked in automated tests; live output quality requires
+separate evaluation.
 
 Passing these tests does not constitute complete financial model validation.
 
@@ -107,6 +118,8 @@ Published image:
 Images are also tagged with the corresponding Git commit SHA.
 Publishing a new image does not automatically update the Azure deployment.
 
+Checks application module imports inside the Docker image.
+
 ## Financial assumptions and limitations
 
 - Portfolio weights are long-only and total 100%.
@@ -136,12 +149,29 @@ recommendation or a production-validated risk system.
 Cloud usage is monitored through a budget alert.
 Budget alerts and replica limits do not impose a hard spending cap.
 
+## Experimental local AI
+
+Install Ollama and download the model:
+
+    ollama pull qwen2.5:3b
+
+From the project directory, with Ollama running:
+
+    RISKPILOT_LOCAL_LLM=1 conda run -n riskpilot python -m streamlit run app.py --server.port 8503
+
+Open http://localhost:8503 and select Generate local AI draft.
+Without the environment variable, the feature stays disabled.
+Ollama runs on the Mac; the Azure application cannot access its localhost.
+
+Incorrect, missing or unexpected structured metrics are rejected.
+Commentary remains experimental and may contain misleading interpretations.
+
 ## Roadmap
 
 - Expand input validation and test coverage.
-- Add rolling out-of-sample VaR backtesting.
-- Add stress scenarios and portfolio diversification analysis.
-- Build LLM-assisted explanations grounded in calculated metrics.
-- Evaluate the accuracy and reliability of generated explanations.
-- Make cloud infrastructure and deployments reproducible.
+- Evaluate local AI commentary systematically.
+- Strengthen semantic validation beyond numerical checks.
+- Add portfolio diversification analysis.
+- Automate Azure deployments.
+- Make cloud infrastructure reproducible.
 - Improve observability, documentation and the demo experience.
