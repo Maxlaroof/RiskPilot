@@ -9,9 +9,9 @@
 - Objectif : projet professionnel Python/LLM/Docker/Azure, zéro dépense personnelle.
 - Terminé : moteur financier, backtesting/Kupiec, stress, rapports JSON/TXT, synthèse factuelle, Docker, CI/GHCR et Azure.
 - IA locale : Ollama qwen2.5:3b, client Python, Streamlit et validation structurée des indicateurs ; commentaire expérimental.
-- Validation : 67 tests ; CI et déploiement automatique verts ; Bicep compilé et what-if : 2 no change ; IA désactivée sur Azure.
-- En cours : validation du déploiement Bicep de l’environnement et de l’application.
-- Suite : appliquer le modèle en mode incrémental, puis vérifier le fonctionnement ; identité OIDC et droits encore configurés manuellement.
+- Validation : 67 tests, CI verte ; Bicep environnement/application appliqué ; what-if sans changement ; health HTTP 200 ; IA désactivée sur Azure.
+- En cours : codification de l’identité GitHub, de la fédération OIDC et du rôle limité à l’application.
+- Suite : compiler le modèle d’identité, vérifier son aperçu puis son application et la connexion OIDC.
 - Limite : validation numérique ≠ validation du sens financier.
 
 - Mode pédagogique : fournir le code, son emplacement et les commandes ; aucune modification directe ni publication sans demande explicite.

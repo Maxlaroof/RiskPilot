@@ -18,8 +18,10 @@ jobs:
       - name: Get project files
         uses: actions/checkout@v7
 
-      - name: Compile infrastructure template
-        run: az bicep build --file infra/main.bicep --stdout > /dev/null
+      - name: Compile infrastructure templates
+        run: |
+          az bicep build --file infra/main.bicep --stdout > /dev/null
+          az bicep build --file infra/github-identity.bicep --stdout > /dev/null
 
       - name: Set up Python
         uses: actions/setup-python@v7
