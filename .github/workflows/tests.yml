@@ -82,3 +82,107 @@ jobs:
 
           docker push "$IMAGE:$GITHUB_SHA"
           docker push "$IMAGE:latest"
+
+  deploy:
+    needs: tests
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    permissions:
+      contents: read
+      id-token: write
+
+    concurrency:
+      group: riskpilot-azure
+      cancel-in-progress: false
+
+    steps:
+      - name: Login to Azure with OIDC
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy tested image and check startup
+        shell: bash
+        env:
+          SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          LATEST_SHA=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$LATEST_SHA" != "$GITHUB_SHA" ]; then
+            echo "Skipped: a newer commit exists on main."
+            exit 0
+          fi
+
+          RESOURCE_ID="/subscriptions/$SUBSCRIPTION_ID/resourceGroups/rg-riskpilot-dev/providers/Microsoft.App/containerApps/riskpilot-app"
+          API_URL="https://management.azure.com${RESOURCE_ID}?api-version=2025-07-01"
+          IMAGE="ghcr.io/maxlaroof/riskpilot:$GITHUB_SHA"
+          CURRENT="$RUNNER_TEMP/riskpilot-current.json"
+          PATCH="$RUNNER_TEMP/riskpilot-patch.json"
+
+          az rest --method get --url "$API_URL" > "$CURRENT"
+
+          jq -e '
+            [.properties.template.containers[]
+             | select(.name == "riskpilot-app")] | length == 1
+          ' "$CURRENT" > /dev/null
+
+          jq --arg image "$IMAGE" '
+            {
+              location: .location,
+              properties: {
+                template: {
+                  containers: [
+                    .properties.template.containers[]
+                    | if .name == "riskpilot-app"
+                      then .image = $image
+                      else .
+                      end
+                  ]
+                }
+              }
+            }
+          ' "$CURRENT" > "$PATCH"
+
+          az rest --method patch --url "$API_URL" \
+            --body "@$PATCH" --output none
+
+          for attempt in {1..36}; do
+            az rest --method get --url "$API_URL" > "$CURRENT"
+            STATE=$(jq -r '.properties.provisioningState' "$CURRENT")
+
+            if [ "$STATE" = "Failed" ] || [ "$STATE" = "Canceled" ]; then
+              echo "Azure deployment failed: $STATE"
+              exit 1
+            fi
+
+            if jq -e --arg image "$IMAGE" '
+              .properties.provisioningState == "Succeeded"
+              and any(.properties.template.containers[];
+                .name == "riskpilot-app" and .image == $image)
+            ' "$CURRENT" > /dev/null; then
+              break
+            fi
+
+            sleep 5
+          done
+
+          jq -e --arg image "$IMAGE" '
+            .properties.provisioningState == "Succeeded"
+            and any(.properties.template.containers[];
+              .name == "riskpilot-app" and .image == $image)
+          ' "$CURRENT" > /dev/null
+
+          FQDN=$(jq -er '.properties.configuration.ingress.fqdn' "$CURRENT")
+
+          curl --fail --show-error --silent \
+            --retry 20 --retry-delay 3 --retry-all-errors \
+            --connect-timeout 5 --max-time 10 \
+            "https://$FQDN/_stcore/health"
+
+          echo "Deployment and Streamlit startup check passed."
