@@ -12,11 +12,19 @@ resource environment 'Microsoft.App/managedEnvironments@2025-07-01' = {
   name: environmentName
   location: location
   properties: {
+     peerAuthentication: {
+      mtls: {
+        enabled: false
+      }
+    }
+    peerTrafficConfiguration: {
+      encryption: {
+        enabled: false
+      }
+    }
     publicNetworkAccess: 'Enabled'
     zoneRedundant: false
-    appLogsConfiguration: {
-      destination: 'none'
-    }
+
     workloadProfiles: [
       {
         name: 'Consumption'
