@@ -33,11 +33,11 @@ from reporting import (
     build_risk_report,
     build_analysis_prompt,
     build_factual_summary,
-    validate_draft_numbers,
+    validate_structured_metrics,
 )
 
 import os
-from llm_client import generate_local_comment
+from llm_client import generate_local_analysis
 
 
 
@@ -477,14 +477,14 @@ else:
         if st.button("Generate local AI draft", key="generate_ai_draft"):
             try:
                 with st.spinner("Generating locally..."):
-                    draft = generate_local_comment(
-                        build_analysis_prompt(performance_report)
+                    analysis = generate_local_analysis(performance_report)
+                    validate_structured_metrics(
+                        analysis["metrics"], performance_report
                     )
-                    validate_draft_numbers(draft, performance_report)
             except (RuntimeError, ValueError) as exc:
                 st.error(str(exc))
             else:
-                st.text(draft)
+                st.text(analysis["commentary"])
 
     st.download_button(
         "Download performance report (JSON)",

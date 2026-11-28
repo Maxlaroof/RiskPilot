@@ -174,3 +174,40 @@ def validate_draft_numbers(draft, report):
     remaining = re.sub(pattern, "", normalized)
     if re.search(r"\d", remaining):
         raise ValueError("AI draft rejected: unsupported numerical claims.")
+
+def validate_structured_metrics(metrics, report):
+    """Validate each decimal value against its named source metric."""
+    expected = {
+        name: report["performance"][name]
+        for name in (
+            "cumulative_return",
+            "annualized_return",
+            "annualized_volatility",
+            "maximum_drawdown",
+        )
+    }
+    expected.update({
+        name: report["risk"]["metrics"][name]
+        for name in (
+            "historical_var",
+            "parametric_var",
+            "historical_es",
+            "monte_carlo_var",
+        )
+    })
+    expected["confidence_level"] = report["risk"]["confidence_level"]
+
+    if not isinstance(metrics, dict) or metrics.keys() != expected.keys():
+        raise ValueError("Missing or unexpected metric names.")
+
+    for name, expected_value in expected.items():
+        value = metrics[name]
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or not math.isclose(
+                value, expected_value, rel_tol=0, abs_tol=1e-10
+            )
+        ):
+            raise ValueError(f"Inconsistent metric: {name}")
