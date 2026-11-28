@@ -1,7 +1,7 @@
 import json
 from urllib.request import Request, urlopen
 
-from reporting import validate_structured_metrics
+from reporting import validate_structured_metrics, validate_commentary
 
 
 def generate_local_comment(prompt, *, format_schema=None):
@@ -98,5 +98,7 @@ def generate_local_analysis(report):
         or any(character.isdigit() for character in commentary)
     ):
         raise ValueError("Invalid analysis commentary.")
+
+    validate_commentary(commentary)
 
     return result

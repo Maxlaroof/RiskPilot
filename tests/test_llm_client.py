@@ -123,3 +123,61 @@ def test_structured_analysis(monkeypatch, case):
     else:
         with pytest.raises(ValueError):
             llm_client.generate_local_analysis(report)
+
+@pytest.mark.parametrize("case", [
+    "valid",
+    "wrong_metric",
+    "missing_metric",
+    "invented_number",
+    "misleading_comment",
+])
+
+def test_ai_evaluation_reference_cases(monkeypatch, case):
+    report = analysis_report()
+    result = {
+        "metrics": {
+            **report["performance"],
+            **report["risk"]["metrics"],
+            "confidence_level": report["risk"]["confidence_level"],
+        },
+        "commentary": (
+            "Les estimations historiques restent incertaines. "
+            "Elles ne garantissent pas les performances futures."
+        ),
+    }
+
+    if case == "wrong_metric":
+        result["metrics"]["historical_var"] = 0.99
+    elif case == "missing_metric":
+        del result["metrics"]["historical_es"]
+    elif case == "invented_number":
+        result["commentary"] = "Le rendement futur sera de 25%."
+    elif case == "misleading_comment":
+        result["commentary"] = (
+            "La volatilité représente la perte maximale garantie."
+        )
+
+    def fake_generate(prompt, *, format_schema=None):
+        return json.dumps(result)
+
+    monkeypatch.setattr(llm_client, "generate_local_comment", fake_generate)
+
+    if case == "valid":
+        assert llm_client.generate_local_analysis(report) == result
+    else:
+        with pytest.raises(ValueError):
+            llm_client.generate_local_analysis(report)
+
+@pytest.mark.parametrize("commentary,rejected", [
+    ("La volatilité représente la perte maximale garantie.", True),
+    ("La VaR garantit une protection contre les pertes.", True),
+    ("La VaR ne garantit pas une perte maximale.", False),
+])
+def test_financial_commentary_rules(commentary, rejected):
+    from reporting import validate_commentary
+
+    if rejected:
+        with pytest.raises(ValueError, match="Misleading"):
+            validate_commentary(commentary)
+    else:
+        validate_commentary(commentary)

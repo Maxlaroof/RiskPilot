@@ -211,3 +211,22 @@ def validate_structured_metrics(metrics, report):
             )
         ):
             raise ValueError(f"Inconsistent metric: {name}")
+
+def validate_commentary(commentary):
+    """Reject selected misleading financial formulations."""
+    import unicodedata
+
+    normalized = "".join(
+        character
+        for character in unicodedata.normalize("NFKD", commentary.casefold())
+        if not unicodedata.combining(character)
+    )
+    normalized = " ".join(normalized.split())
+
+    patterns = [
+        r"\bvolatilite\s+(?:est|represente|mesure|indique)\s+"
+        r"(?:la|une)\s+perte\s+maximale\b",
+        r"\b(?:var|es)\s+(?:garantit|garantissent)\b",
+    ]
+    if any(re.search(pattern, normalized) for pattern in patterns):
+        raise ValueError("Misleading financial commentary.")
