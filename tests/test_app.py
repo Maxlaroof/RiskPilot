@@ -60,34 +60,44 @@ def test_app_displays_portfolio_analysis(monkeypatch):
 
         report = json.loads(app.json[0].value)
         expected_draft = build_factual_summary(report)
+        analysis_metrics = {
+            **report["performance"],
+            **report["risk"]["metrics"],
+            "confidence_level": report["risk"]["confidence_level"],
+        }
+        valid_analysis = {
+            "metrics": analysis_metrics,
+            "commentary": "Commentaire de test",
+        }
 
         monkeypatch.setenv("RISKPILOT_LOCAL_LLM", "1")
         monkeypatch.setattr(
-            "llm_client.generate_local_comment",
-            lambda prompt: expected_draft,
+            "llm_client.generate_local_analysis",
+            lambda report: valid_analysis,
         )
         app.run()
         app.button(key="generate_ai_draft").click().run()
 
         assert len(app.exception) == 0
         assert len(app.error) == 0
-        assert sum(item.value == expected_draft for item in app.text) == 2
+        assert any(item.value == expected_draft for item in app.text)
+        assert any(item.value == "Commentaire de test" for item in app.text)
 
-        invalid_draft = expected_draft + "\nPrévision inventée : 999,99%"
-
+        invalid_analysis = {
+            "metrics": {**analysis_metrics, "historical_var": 999.99},
+            "commentary": "Commentaire à bloquer",
+        }
         monkeypatch.setattr(
-            "llm_client.generate_local_comment",
-            lambda prompt: invalid_draft,
+            "llm_client.generate_local_analysis",
+            lambda report: invalid_analysis,
         )
         app.run()
         app.button(key="generate_ai_draft").click().run()
 
         assert len(app.exception) == 0
         assert len(app.error) == 1
-        assert app.error[0].value == (
-            "AI draft rejected: inconsistent percentages."
-        )
-        assert all(item.value != invalid_draft for item in app.text)
+        assert app.error[0].value == "Inconsistent metric: historical_var"
+        assert all(item.value != "Commentaire à bloquer" for item in app.text)
         assert any(item.value == expected_draft for item in app.text)
 
         assert expected_labels.issubset(metrics)

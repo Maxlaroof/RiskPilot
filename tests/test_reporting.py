@@ -177,3 +177,51 @@ def test_draft_numbers_reject_inconsistencies(old, new):
     draft = build_factual_summary(report).replace(old, new)
     with pytest.raises(ValueError):
         validate_draft_numbers(draft, report)
+
+from reporting import validate_structured_metrics
+
+
+def structured_metrics():
+    return {
+        "cumulative_return": 0.2315,
+        "annualized_return": 0.1106,
+        "annualized_volatility": 0.1422,
+        "maximum_drawdown": -0.129,
+        "historical_var": 0.0132,
+        "parametric_var": 0.0143,
+        "monte_carlo_var": 0.0142,
+        "historical_es": 0.0205,
+        "confidence_level": 0.95,
+    }
+
+
+def test_structured_metrics_accept_correct_values():
+    validate_structured_metrics(structured_metrics(), summary_report())
+
+
+def test_structured_metrics_reject_swapped_values():
+    metrics = structured_metrics()
+    metrics["historical_var"], metrics["parametric_var"] = (
+        metrics["parametric_var"], metrics["historical_var"]
+    )
+    with pytest.raises(ValueError, match="historical_var"):
+        validate_structured_metrics(metrics, summary_report())
+
+
+@pytest.mark.parametrize("value", [True, float("nan"), float("inf")])
+def test_structured_metrics_reject_invalid_values(value):
+    metrics = structured_metrics()
+    metrics["historical_var"] = value
+    with pytest.raises(ValueError):
+        validate_structured_metrics(metrics, summary_report())
+
+
+@pytest.mark.parametrize("change", ["missing", "extra"])
+def test_structured_metrics_reject_wrong_keys(change):
+    metrics = structured_metrics()
+    if change == "missing":
+        del metrics["historical_var"]
+    else:
+        metrics["invented_metric"] = 0.01
+    with pytest.raises(ValueError, match="metric names"):
+        validate_structured_metrics(metrics, summary_report())
