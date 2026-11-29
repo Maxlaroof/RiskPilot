@@ -21,6 +21,9 @@ resource app 'Microsoft.App/containerApps@2025-07-01' existing = {
 resource githubIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' = {
   name: identityName
   location: location
+  properties: {
+    isolationScope: 'None'
+  }
 }
 
 resource githubCredential 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2024-11-30' = {
