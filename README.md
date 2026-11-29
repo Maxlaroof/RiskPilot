@@ -46,11 +46,13 @@ Demo availability depends on the project's student cloud credits.
 
 Market data → Python analytics modules → Streamlit dashboard
 
-GitHub Actions → Automated tests → Docker build
-→ Container startup check → GitHub Container Registry
+GitHub Actions → Bicep compilation → Automated tests → Docker build
+→ Container import and startup checks → GitHub Container Registry
+→ Azure OIDC login → Container image update → Health check
 
-Azure Container Apps runs the published container image.
-Azure deployment is currently configured manually through the portal.
+Bicep defines the environment, application, GitHub identity, federation and
+application-scoped role. Initial provisioning uses an authorized Azure account;
+subsequent image deployments run automatically for eligible pushes to `main`.
 
 ## Project structure
 
@@ -61,7 +63,10 @@ Azure deployment is currently configured manually through the portal.
 - `performance.py`: performance and drawdown calculations.
 - `tests/`: automated tests.
 - `Dockerfile`: application container definition.
-- `.github/workflows/tests.yml`: continuous integration and image publication.
+- `.github/workflows/tests.yml`: compilation, tests, image publication and Azure deployment.
+- `.github/workflows/azure-auth.yml`: manually triggered OIDC access check.
+- `infra/main.bicep`: Container Apps environment and application.
+- `infra/github-identity.bicep`: GitHub identity, OIDC federation and application role.
 
 ## Run locally
 
@@ -77,7 +82,7 @@ From the project directory:
     python -m pip install -r requirements-dev.txt
     python -m pytest -v
 
-The current suite contains 59 tests covering financial calculations,
+The current suite contains 67 tests covering financial calculations,
 market-data checks, backtesting, stress scenarios, reporting,
 the Ollama client, structured metric validation and Streamlit integration.
 LLM calls are mocked in automated tests; live output quality requires
@@ -101,24 +106,24 @@ Open http://localhost:8502 in your browser.
 
 The GitHub Actions workflow:
 
-1. Installs application and test dependencies.
-2. Checks dependency compatibility.
+1. Compiles both Bicep templates.
+2. Installs dependencies and checks their compatibility.
 3. Runs the automated tests.
-4. Builds the Docker image.
+4. Builds the Docker image and checks application module imports inside it.
 5. Checks the container's Streamlit health endpoint.
-6. Publishes the image to GHCR after successful checks on pushes to `main`.
+6. Publishes SHA-tagged and `latest` images to GHCR on successful pushes to `main`.
+7. Uses Azure OIDC to deploy the tested SHA-tagged image after publication.
+8. Checks Azure provisioning and the deployed Streamlit health endpoint.
 
-The health check verifies server startup.
-It does not independently validate every dashboard calculation.
+Pull requests and manual runs perform checks without publishing or deploying.
+Older commits are skipped if a newer commit is already present on `main` when
+the deployment step starts. Deployments are serialized.
 
-Published image:
-
-    ghcr.io/maxlaroof/riskpilot:latest
-
-Images are also tagged with the corresponding Git commit SHA.
-Publishing a new image does not automatically update the Azure deployment.
-
-Checks application module imports inside the Docker image.
+Published images use `ghcr.io/maxlaroof/riskpilot:<full-commit-sha>`.
+Azure deployments use the SHA tag rather than `latest`.
+The health checks verify server startup; they do not independently validate
+every dashboard calculation. Automated application tests use mocked market data
+and LLM responses.
 
 ## Financial assumptions and limitations
 
@@ -131,7 +136,6 @@ Checks application module imports inside the Docker image.
 - Historical estimates depend on the selected sample and may miss future extremes.
 - Market data availability and quality depend on the external provider.
 - Currency conversion and multi-currency portfolio accounting are not implemented.
-- The tool does not yet include systematic VaR backtesting or stress testing.
 
 RiskPilot is an educational engineering project, not an investment
 recommendation or a production-validated risk system.
@@ -148,6 +152,97 @@ recommendation or a production-validated risk system.
 
 Cloud usage is monitored through a budget alert.
 Budget alerts and replica limits do not impose a hard spending cap.
+
+### Provision or reapply the Bicep templates
+
+Both templates have been applied to the existing Azure resources. OIDC login,
+image deployment and the health check passed afterwards. Provisioning into a
+clean resource group has not yet been tested.
+
+Prerequisites:
+
+- A target resource group and an Azure account authorized to provision the
+  resources and create role assignments. The GitHub deployment identity has
+  permissions only on the application and cannot bootstrap this infrastructure.
+- An image already published by a successful `RiskPilot Tests` run, identified
+  by its full commit SHA.
+- Azure CLI with Bicep support. The commands below use Bash in an ephemeral
+  Cloud Shell session; upload both files from `infra/` to the session home.
+
+Select the intended subscription with `az account set --subscription <id>`.
+Set `RESOURCE_GROUP` to the target group. Replace `<tested-full-commit-sha>`
+with the SHA from a successful image publication before running the commands.
+The existing deployment workflows target `rg-riskpilot-dev` and `riskpilot-app`;
+update their targets if you later change these names.
+
+```bash
+RESOURCE_GROUP='rg-riskpilot-dev'
+IMAGE='ghcr.io/maxlaroof/riskpilot:<tested-full-commit-sha>'
+```
+
+Provision the environment and application. Review the preview before confirming:
+
+```bash
+az deployment group create \
+  --name riskpilot-infra \
+  --resource-group "$RESOURCE_GROUP" \
+  --template-file ~/main.bicep \
+  --parameters image="$IMAGE" \
+  --mode Incremental \
+  --confirm-with-what-if \
+  --proceed-if-no-change \
+  --what-if-exclude-change-types Ignore \
+  --query properties.provisioningState \
+  --output tsv
+```
+
+Provision the identity and its application-scoped role after the application
+exists. For a new installation, leave `existingRoleAssignmentName` empty to
+use the template's deterministic name. When reapplying the current installation,
+reuse its existing assignment GUID:
+
+```bash
+EXISTING_ROLE_ASSIGNMENT='d5f03419-5022-4916-b484-63531d914eea'
+
+az deployment group create \
+  --name riskpilot-github-identity \
+  --resource-group "$RESOURCE_GROUP" \
+  --template-file ~/github-identity.bicep \
+  --parameters existingRoleAssignmentName="$EXISTING_ROLE_ASSIGNMENT" \
+  --mode Incremental \
+  --confirm-with-what-if \
+  --proceed-if-no-change \
+  --what-if-exclude-change-types Ignore \
+  --query properties.provisioningState \
+  --output tsv
+```
+
+For a new installation, set `EXISTING_ROLE_ASSIGNMENT=''` instead of reusing
+another installation's GUID. The identity template defaults to this repository's
+immutable OIDC subject on `main`; adapt `githubSubject` for another repository
+or branch.
+
+The identity deployment outputs `azureClientId`, `azureTenantId` and
+`azureSubscriptionId`. Configure them respectively as the GitHub repository
+secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID`.
+Retrieve the outputs when needed:
+
+```bash
+az deployment group show \
+  --name riskpilot-github-identity \
+  --resource-group "$RESOURCE_GROUP" \
+  --query properties.outputs \
+  --output json
+```
+
+What-if may report a role-assignment change because it cannot resolve the
+identity's `principalId` reference. Compare the scope, role and identity before
+confirming. Other changes must be reviewed on their own merits.
+
+After provisioning, run `Verify Azure OIDC` from `main`. A subsequent push to
+`main` exercises the full tests, publication and deployment workflow. Verify
+that the dashboard and its report downloads still work. Keep the local LLM
+feature disabled on Azure.
 
 ## Experimental local AI
 
@@ -172,6 +267,5 @@ Commentary remains experimental and may contain misleading interpretations.
 - Evaluate local AI commentary systematically.
 - Strengthen semantic validation beyond numerical checks.
 - Add portfolio diversification analysis.
-- Automate Azure deployments.
-- Make cloud infrastructure reproducible.
+- Validate Bicep provisioning from a clean resource group.
 - Improve observability, documentation and the demo experience.

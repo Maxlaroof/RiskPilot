@@ -9,8 +9,8 @@
 - Objectif : projet professionnel Python/LLM/Docker/Azure, zéro dépense personnelle.
 - Terminé : moteur financier, backtesting/Kupiec, stress, rapports JSON/TXT, synthèse factuelle, Docker, CI/GHCR et Azure.
 - IA locale : Ollama qwen2.5:3b, client Python, Streamlit et validation structurée des indicateurs ; commentaire expérimental.
-- Validation : 67 tests ; modèles Bicep environnement/application et identité/OIDC/rôle appliqués ; dernier contrôle health HTTP 200 ; IA désactivée sur Azure.
-- En cours : vérification OIDC et déploiement automatique après application du modèle d’identité.
-- Suite : confirmer la CI verte, puis documenter la procédure de recréation de l’infrastructure dans le README existant.
+- Validation : 67 tests ; Bicep environnement/application et identité/OIDC/rôle appliqués ; CI 1543f93 et déploiement OIDC verts ; health HTTP 200 ; IA désactivée sur Azure.
+- En cours : actualisation du README et formalisation de la procédure Bicep ; recréation complète non encore testée.
+- Suite : vérifier et publier la documentation, puis valider une recréation complète avant de déclarer l’infrastructure entièrement reproductible.
 
 - Mode pédagogique : fournir le code, son emplacement et les commandes ; aucune modification directe ni publication sans demande explicite.
