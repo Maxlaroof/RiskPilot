@@ -16,6 +16,66 @@ against calculated values before commentary is displayed.
 These checks do not validate the financial meaning of the commentary.
 The Azure demo keeps the experimental LLM feature disabled.
 
+## Version 1 — presentable prototype
+
+Version 1 freezes the existing analytics, exports and deployment workflow.
+The local AI is an optional experimental writing aid; it remains disabled
+on the public Azure demo. It is not part of the financial validation claim.
+Future corrections and features will be scoped separately on request.
+
+### Verification baseline
+
+- Code commit: `3c4c4d39d7b87f2de5e9b9c57d969855d977609a`.
+- [GitHub Actions run 46509332331](https://github.com/Maxlaroof/RiskPilot/actions/runs/46509332331): tests and deployment succeeded.
+- Final local check on 2026-11-30: **148 tests passed** in a preparation copy
+  of that code; no live LLM or market-data service is exercised by this suite.
+- Azure Streamlit health endpoint returned `ok`, **HTTP 200**, on 2026-11-30.
+- Manual dashboard, exports and clean infrastructure recreation checks are
+  recorded below. A health check alone does not validate all calculations.
+- The release tag `v1.0.0` is reserved for the final presentation commit,
+  after its publication checks pass; no application code changes are included
+  in this presentation package.
+
+### Presentation material
+
+- [Recorded JSON report](examples/performance-report-2026-11-30.json): an
+  unchanged user download, with 499 return observations from 2024-12-03 to
+  2026-11-30, default weights and 95% confidence.
+- [Matching TXT analysis request](examples/analysis-request-2026-11-30.txt):
+  generated from that recorded JSON using the application's existing function;
+  its embedded JSON was checked for equality with the example report.
+- [Concentration screenshot](docs/demo/concentration.png): HHI 0.285 and
+  effective holdings 3.51 for the default allocation.
+- [Stress-test screenshot](docs/demo/stress-test.png): the demonstration's
+  hypothetical shocks produce -6.50%.
+- [Allocation-validation screenshot](docs/demo/allocation-validation.png):
+  a 99% allocation is rejected.
+
+These three screenshots were supplied during the earlier 2026-11-30 manual
+walkthrough, before the final code checkpoint; they are evidence of those
+checks, not captures certified against the release image. The report is a
+dated example, not a market-data fixture expected to match future live runs.
+
+![Default portfolio concentration](docs/demo/concentration.png)
+
+![Hypothetical portfolio stress test](docs/demo/stress-test.png)
+
+### Short presentation (French)
+
+> RiskPilot est une application Python qui permet d'analyser la performance
+> et les risques d'un portefeuille. Elle calcule les rendements, la volatilité,
+> le drawdown, la VaR et l'Expected Shortfall, avec backtesting, scénarios de
+> stress et rapports téléchargeables. L'application utilise Streamlit et Docker,
+> et GitHub Actions automatise ses tests et son déploiement sur Azure avec OIDC.
+> Une IA locale peut reformuler le rapport ; cette fonction reste expérimentale,
+> car les contrôles numériques ne garantissent pas la justesse des explications.
+
+Use the existing demonstration checklist below for the live walkthrough.
+The principal limitations remain historical/distribution assumptions,
+external market-data dependence, and incomplete semantic validation of AI
+commentary. This release is a demonstrable engineering prototype, not a
+production-validated financial model.
+
 ## Live demo
 
 https://riskpilot-app.bravewave-db582682.germanywestcentral.azurecontainerapps.io/
@@ -445,7 +505,10 @@ limitations text, consistent with the existing prompt. A separate descriptive
 prompt trial was not adopted: two outputs were rejected, and an accepted zero
 case misinterpreted drawdown. The local AI task now uses the factual summary as its reformulation source.
 
-## Roadmap
+## After version 1 — optional improvements
+
+These items are future work and will be selected on request; they do not
+block the presentable prototype with its documented limitations.
 
 - Expand input validation and test coverage.
 - Evaluate local AI commentary systematically.
