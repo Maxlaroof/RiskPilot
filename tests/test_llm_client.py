@@ -3,6 +3,7 @@ import json
 
 import pytest
 import llm_client
+from reporting import build_factual_summary
 
 
 def test_local_comment_request(monkeypatch):
@@ -83,6 +84,8 @@ def analysis_report():
         },
         "risk": {
             "confidence_level": 0.95,
+            "horizon": "one_trading_day",
+            "units": "decimal_losses",
             "metrics": {
                 "historical_var": 0.013,
                 "parametric_var": 0.014,
@@ -93,7 +96,10 @@ def analysis_report():
     }
 
 
-@pytest.mark.parametrize("case", ["valid", "swapped", "invalid_json", "number"])
+@pytest.mark.parametrize("case", [
+    "valid", "swapped", "invalid_json", "number",
+    "missing_percentage", "changed_sign", "unsupported_number",
+])
 def test_structured_analysis(monkeypatch, case):
     report = analysis_report()
     metrics = {
@@ -103,7 +109,7 @@ def test_structured_analysis(monkeypatch, case):
     }
     result = {
         "metrics": metrics,
-        "commentary": "Les estimations historiques restent incertaines.",
+        "commentary": build_factual_summary(report),
     }
     if case == "swapped":
         metrics["historical_var"], metrics["parametric_var"] = (
@@ -111,6 +117,13 @@ def test_structured_analysis(monkeypatch, case):
         )
     if case == "number":
         result["commentary"] = "Une perte de 99% est garantie."
+
+    if case == "missing_percentage":
+        result["commentary"] = result["commentary"].replace("12,00%", "")
+    elif case == "changed_sign":
+        result["commentary"] = result["commentary"].replace("-13,00%", "13,00%")
+    elif case == "unsupported_number":
+        result["commentary"] += " Sur 30 jours."
 
     def fake_generate(prompt, *, format_schema=None):
         assert format_schema["additionalProperties"] is False
@@ -140,10 +153,7 @@ def test_ai_evaluation_reference_cases(monkeypatch, case):
             **report["risk"]["metrics"],
             "confidence_level": report["risk"]["confidence_level"],
         },
-        "commentary": (
-            "Les estimations historiques restent incertaines. "
-            "Elles ne garantissent pas les performances futures."
-        ),
+        "commentary": build_factual_summary(report),
     }
 
     if case == "wrong_metric":
@@ -216,7 +226,7 @@ def test_additional_commentary_reference_cases(monkeypatch, commentary, rejected
             **report["risk"]["metrics"],
             "confidence_level": report["risk"]["confidence_level"],
         },
-        "commentary": commentary,
+        "commentary": build_factual_summary(report) + " " + commentary,
     }
     monkeypatch.setattr(
         llm_client,

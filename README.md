@@ -371,7 +371,27 @@ Open http://localhost:8503 and select Generate local AI draft.
 Without the environment variable, the feature stays disabled.
 Ollama runs on the Mac; the Azure application cannot access its localhost.
 
-Incorrect, missing or unexpected structured metrics are rejected.
+The local AI reformulates the existing Python factual summary into a short
+French paragraph for a beginner. It receives the fixed definitions and all
+reported percentages; it is asked to retain their labels and signs without
+adding calculations, forecasts or investment advice. The structured response
+still copies the original named decimal metrics, which are validated.
+The paragraph's percentage values are checked against the factual summary
+using the existing number checker; missing, altered or additional percentage
+values and unsupported digits are rejected. This check compares sets of
+percentage values, so it does not prove that each value is attached to the
+correct label, nor does it check repeated-value counts or financial meaning.
+The response token allowance is 1024 to accommodate the metrics and paragraph.
+
+Manual local check on 2026-11-30: the revised task produced a paragraph with
+performance and risk percentages rather than only a generic warning.
+However, the accepted output collectively described VaR and ES as loss
+thresholds. That wording is incorrect for ES, which is a tail mean loss.
+This observed failure is not caught by the current checks. The feature
+therefore remains an experimental writing aid requiring human review;
+its numerical acceptance must not be presented as semantic approval.
+The user confirmed 98 targeted client/reporting/application tests passing.
+
 Additional mocked reference cases cover selected claims about loss ceilings,
 confidence as loss probability and guarantees of future performance, together
 with correctly negated statements. These tests check the validation pipeline on
@@ -379,9 +399,9 @@ fixed examples; they do not measure live Ollama accuracy or provide exhaustive
 semantic validation. Commentary remains experimental and may contain misleading
 interpretations.
 
-A local three-scenario synthetic evaluation with qwen2.5:3b found an unsupported
-market-wide conclusion from zero portfolio returns. The prompt now explicitly
-limits the data scope to the portfolio. The same three scenarios were rerun:
+An earlier local three-scenario synthetic evaluation with qwen2.5:3b found an unsupported
+market-wide conclusion from zero portfolio returns. At that stage the prompt was changed to explicitly
+limit the data scope to the portfolio. The same three scenarios were rerun:
 all passed the automatic checks and no market-wide state was inferred, but two
 responses still used overly absolute wording. This small set was used to refine
 the prompt, not as an independent benchmark; financial meaning still requires
@@ -414,7 +434,7 @@ LLM accuracy measurements. When `RISKPILOT_LOCAL_LLM=1`, Streamlit displays
 the fixed Python reference beside the local AI commentary, before generation
 and after a generation failure or rejected draft. With the flag absent,
 the additional review panel is hidden. Report downloads remain available.
-The prompt and export formats are unchanged; the helper does not validate
+The export formats are unchanged; the helper does not validate
 free-form commentary. If reference construction fails, an error is shown
 and the AI generation button is withheld for that run.
 Human review must still check signs, the peak-to-trough meaning of drawdown,
@@ -423,7 +443,7 @@ and the absence of unsupported risk rankings, forecasts or market claims.
 The three manual SPY/IEF/QQQ trials on 2026-11-30 returned the same historical
 limitations text, consistent with the existing prompt. A separate descriptive
 prompt trial was not adopted: two outputs were rejected, and an accepted zero
-case misinterpreted drawdown. The existing local AI prompt remains unchanged.
+case misinterpreted drawdown. The local AI task now uses the factual summary as its reformulation source.
 
 ## Roadmap
 
