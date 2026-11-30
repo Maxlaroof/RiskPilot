@@ -13,8 +13,9 @@
 - Terminé au jalon observabilité : journalisation publiée ; accès aux logs Azure confirmé dans le portail et Cloud Shell le 2026-11-30 (sortie de démarrage, sans événement d’échec observé).
 - Jalon démonstration Azure (2026-11-30) : stress −6,50 %, exports JSON/TXT concordants et refus de l’allocation à 99 % confirmés par l’utilisateur ; échantillon de 499 rendements du 2024-12-03 au 2026-11-30. Dépôt aefb56b ; SHA exact de l’image en cours non relevé.
 - Diagnostic IA : essais manuels SPY/IEF/QQQ identiques, conformes au prompt de limites historiques ; variante descriptive non retenue (2 rejets, 1 erreur de sens acceptée). Prompt inchangé.
-- En préparation : build_performance_observations fournit des constats déterministes depuis les métriques non arrondies ; 88 tests reporting/client IA réussis dans une copie, dont 26 nouveaux cas sur les trajectoires, valeurs limites et entrées invalides. Aucun branchement au prompt, à l’interface ou aux exports.
-- Suite : appliquer et publier cette base de référence ; ensuite comparer les commentaires aux constats autorisés avant toute nouvelle adaptation du prompt. La validation du sens financier reste distincte des contrôles numériques.
+- Base de référence publiée : 53d6440 ; constats déterministes depuis les métriques non arrondies, 88 tests reporting/client IA confirmés par l’utilisateur.
+- En préparation : affichage côte à côte des constats Python et du commentaire en mode IA local ; constats disponibles avant génération et après échec/rejet, téléchargements préservés ; 95 tests app/reporting/client IA passent dans une copie, dont 3 nouveaux scénarios Streamlit. Prompt et exports inchangés.
+- Suite : appliquer et publier le panneau local puis vérifier son affichage ; revue humaine du sens du commentaire requise, aucune validation sémantique automatique annoncée.
 - Limite : validation numérique ≠ validation du sens financier ; la nouvelle identité de test n’a pas été utilisée par GitHub Actions.
 
 - Mode pédagogique : fournir le code, son emplacement et les commandes ; aucune modification directe ni publication sans demande explicite.

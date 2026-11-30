@@ -11,6 +11,7 @@ from reporting import build_factual_summary
 
 
 def test_app_displays_portfolio_analysis(monkeypatch):
+    monkeypatch.delenv("RISKPILOT_LOCAL_LLM", raising=False)
     dates = pd.date_range("2025-01-06", periods=4)
 
     # Identical price paths make the expected portfolio result simple
@@ -43,6 +44,8 @@ def test_app_displays_portfolio_analysis(monkeypatch):
         # Detect Python exceptions and displayed error messages
         assert len(app.exception) == 0
         assert len(app.error) == 0
+        assert not any(item.value == "**Python reference observations**" for item in app.markdown)
+        assert not any(item.key == "generate_ai_draft" for item in app.button)
 
         correlation_matrix = next(
             element.value for element in app.dataframe
@@ -90,6 +93,12 @@ def test_app_displays_portfolio_analysis(monkeypatch):
             lambda report: valid_analysis,
         )
         app.run()
+        reference = (
+            "Le rendement cumulé est positif sur la période observée. "
+            "Un recul depuis un sommet a été observé sur cette période."
+        )
+        assert any(item.value == reference for item in app.text)
+        assert not any(item.value == "Commentaire de test" for item in app.text)
         app.button(key="generate_ai_draft").click().run()
 
         assert len(app.exception) == 0
@@ -112,6 +121,7 @@ def test_app_displays_portfolio_analysis(monkeypatch):
         assert len(app.error) == 1
         assert app.error[0].value == "Inconsistent metric: historical_var"
         assert all(item.value != "Commentaire à bloquer" for item in app.text)
+        assert any(item.value == reference for item in app.text)
         assert any(item.value == expected_draft for item in app.text)
 
         assert expected_labels.issubset(metrics)
@@ -188,5 +198,52 @@ def test_app_logs_failures_without_payloads(
         assert record.getMessage() == f"{event} error_type={error_type.__name__}"
         assert private_marker not in record.getMessage()
         assert record.exc_info is None
+    finally:
+        st.cache_data.clear()
+
+
+@pytest.mark.parametrize("path,expected_return,expected_drawdown", [
+    ([100.0, 90.0, 81.0, 75.0], "négatif", True),
+    ([100.0, 50.0, 100.0, 100.0], "nul", True),
+    ([100.0, 100.0, 100.0, 100.0], "nul", False),
+])
+def test_ai_review_reference_survives_generation_failure(
+    monkeypatch, path, expected_return, expected_drawdown,
+):
+    prices = pd.DataFrame(
+        {ticker: path for ticker in ("SPY", "QQQ", "IEF", "GLD")},
+        index=pd.date_range("2025-01-06", periods=4),
+    )
+    monkeypatch.setattr("market_data.load_prices", lambda tickers, period: prices[list(tickers)])
+    monkeypatch.setenv("RISKPILOT_LOCAL_LLM", "1")
+    calls = []
+
+    def fail(report):
+        calls.append(report)
+        raise RuntimeError("Ollama unavailable for test")
+
+    monkeypatch.setattr("llm_client.generate_local_analysis", fail)
+    st.cache_data.clear()
+    try:
+        app_path = Path(__file__).resolve().parents[1] / "app.py"
+        app = AppTest.from_file(str(app_path), default_timeout=20).run()
+        assert not app.exception
+        assert not app.error
+        assert not calls
+        reference = next(
+            item.value for item in app.text
+            if item.value.startswith("Le rendement cumulé est " + expected_return)
+        )
+        if expected_drawdown:
+            assert "Un recul depuis un sommet a été observé" in reference
+        else:
+            assert "Aucun recul depuis un sommet" in reference
+            assert "ne signifie pas une absence de risque" in reference
+        app.button(key="generate_ai_draft").click().run()
+        assert not app.exception
+        assert len(app.error) == 1
+        assert len(calls) == 1
+        assert any(item.value == reference for item in app.text)
+        assert len(app.get("download_button")) == 2
     finally:
         st.cache_data.clear()

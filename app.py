@@ -38,6 +38,7 @@ from reporting import (
     build_risk_report,
     build_analysis_prompt,
     build_factual_summary,
+    build_performance_observations,
     validate_structured_metrics,
 )
 
@@ -504,21 +505,37 @@ else:
             "Check against the factual summary above."
         )
 
-        if st.button("Generate local AI draft", key="generate_ai_draft"):
-            try:
-                with st.spinner("Generating locally..."):
-                    analysis = generate_local_analysis(performance_report)
-                    validate_structured_metrics(
-                        analysis["metrics"], performance_report
-                    )
-            except (RuntimeError, ValueError) as exc:
-                if isinstance(exc, ValueError):
-                    logger.warning("local_ai_draft_rejected error_type=%s", type(exc).__name__)
-                else:
-                    logger.error("local_ai_generation_failed error_type=%s", type(exc).__name__)
-                st.error(str(exc))
-            else:
-                st.text(analysis["commentary"])
+        try:
+            observations = build_performance_observations(performance_report)
+        except ValueError as exc:
+            st.error(f"Unable to build Python reference observations: {exc}")
+        else:
+            reference_column, draft_column = st.columns(2)
+            with reference_column:
+                st.markdown("**Python reference observations**")
+                st.text(observations["reference_commentary"])
+                st.caption("Calculated from unrounded metrics; no LLM generation.")
+            with draft_column:
+                st.markdown("**Local AI commentary**")
+                st.caption(
+                    "Compare meaning with the Python reference and factual summary. "
+                    "This display does not automatically validate the commentary."
+                )
+                if st.button("Generate local AI draft", key="generate_ai_draft"):
+                    try:
+                        with st.spinner("Generating locally..."):
+                            analysis = generate_local_analysis(performance_report)
+                            validate_structured_metrics(
+                                analysis["metrics"], performance_report
+                            )
+                    except (RuntimeError, ValueError) as exc:
+                        if isinstance(exc, ValueError):
+                            logger.warning("local_ai_draft_rejected error_type=%s", type(exc).__name__)
+                        else:
+                            logger.error("local_ai_generation_failed error_type=%s", type(exc).__name__)
+                        st.error(str(exc))
+                    else:
+                        st.text(analysis["commentary"])
 
     st.download_button(
         "Download performance report (JSON)",

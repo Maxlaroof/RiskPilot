@@ -144,7 +144,7 @@ From the project directory:
     python -m pip install -r requirements-dev.txt
     python -m pytest -v
 
-The current suite contains 116 tests covering financial calculations,
+The automated suite covers financial calculations,
 market-data checks, backtesting, stress scenarios, reporting,
 the Ollama client, structured metric validation and Streamlit integration.
 LLM calls are mocked in automated tests; live output quality requires
@@ -410,8 +410,13 @@ may display as 0.00% while retaining a nonzero reference sign.
 Tests derive metrics from increasing, declining and recovering return paths,
 including zero net return with an interim drawdown, and check small nonzero
 values and invalid inputs. These are deterministic reference tests, not live
-LLM accuracy measurements. This helper is not yet wired into the AI prompt,
-Streamlit interface or exports and does not validate free-form commentary.
+LLM accuracy measurements. When `RISKPILOT_LOCAL_LLM=1`, Streamlit displays
+the fixed Python reference beside the local AI commentary, before generation
+and after a generation failure or rejected draft. With the flag absent,
+the additional review panel is hidden. Report downloads remain available.
+The prompt and export formats are unchanged; the helper does not validate
+free-form commentary. If reference construction fails, an error is shown
+and the AI generation button is withheld for that run.
 Human review must still check signs, the peak-to-trough meaning of drawdown,
 and the absence of unsupported risk rankings, forecasts or market claims.
 
