@@ -213,7 +213,7 @@ def validate_structured_metrics(metrics, report):
             raise ValueError(f"Inconsistent metric: {name}")
 
 def validate_commentary(commentary):
-    """Reject selected misleading financial formulations."""
+    """Reject selected affirmative financial misinterpretations, not all errors."""
     import unicodedata
 
     normalized = "".join(
@@ -223,10 +223,23 @@ def validate_commentary(commentary):
     )
     normalized = " ".join(normalized.split())
 
+    metric = (
+        r"(?:var|es|expected\s+shortfall)"
+        r"(?:\s+(?:historique|parametrique|monte[\s-]carlo))?"
+    )
     patterns = [
-        r"\bvolatilite\s+(?:est|represente|mesure|indique)\s+"
+        rf"\b(?:volatilite|{metric})\s+"
+        r"(?:est|represente|mesure|indique|constitue|correspond\s+a)\s+"
         r"(?:la|une)\s+perte\s+maximale\b",
-        r"\b(?:var|es)\s+(?:garantit|garantissent)\b",
+        rf"\b{metric}\s+(?:garantit|garantissent)\b",
+        rf"\b{metric}\s+(?:plafonne|borne)\s+(?:la|les)\s+pertes?\b",
+        r"\b(?:niveau|seuil)\s+de\s+confiance\s+"
+        r"(?:est|represente|mesure|indique|correspond\s+a)\s+"
+        r"(?:la|une)\s+probabilite\s+de\s+"
+        r"(?:perte|perdre|subir\s+(?:une|des)\s+pertes?)\b",
+        r"\b(?:performances?|rendements?)\s+(?:passe(?:e)?s?|historiques?)\s+"
+        r"(?:garantit|garantissent)\s+(?:le|la|les|un|une|des)\s+"
+        r"(?:performances?|rendements?)\s+futur(?:e)?s?\b",
     ]
     if any(re.search(pattern, normalized) for pattern in patterns):
         raise ValueError("Misleading financial commentary.")

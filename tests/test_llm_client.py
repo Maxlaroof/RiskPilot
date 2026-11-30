@@ -181,3 +181,50 @@ def test_financial_commentary_rules(commentary, rejected):
             validate_commentary(commentary)
     else:
         validate_commentary(commentary)
+
+
+@pytest.mark.parametrize(
+    "commentary, rejected",
+    [
+        pytest.param("La VaR est une perte maximale.", True, id="var_maximum"),
+        pytest.param("La VaR historique correspond à la perte maximale.", True, id="historical_var_maximum"),
+        pytest.param("L’ES historique représente une perte maximale.", True, id="es_maximum"),
+        pytest.param("L'Expected Shortfall mesure la perte maximale.", True, id="expected_shortfall_maximum"),
+        pytest.param("LA VAR HISTORIQUE\n EST UNE PERTE MAXIMALE.", True, id="case_and_whitespace"),
+        pytest.param("La volatilité constitue une perte maximale.", True, id="volatility_maximum"),
+        pytest.param("La VaR plafonne les pertes.", True, id="var_caps_losses"),
+        pytest.param("L’ES historique garantit une protection contre les pertes.", True, id="es_guarantee"),
+        pytest.param("Le niveau de confiance représente la probabilité de subir une perte.", True, id="confidence_loss_probability"),
+        pytest.param("Le seuil de confiance correspond à une probabilité de perte.", True, id="confidence_probability_variant"),
+        pytest.param("Les performances passées garantissent les performances futures.", True, id="past_guarantees_future"),
+        pytest.param("Les rendements passés ne garantissent pas les rendements futurs. La VaR est une perte maximale.", True, id="negation_does_not_hide_other_claim"),
+        pytest.param("La VaR n'est pas une perte maximale.", False, id="valid_var_negation"),
+        pytest.param("La VaR historique ne garantit pas une protection contre les pertes.", False, id="valid_guarantee_negation"),
+        pytest.param("L’ES historique représente une perte moyenne dans la queue défavorable.", False, id="valid_es_mean"),
+        pytest.param("La volatilité mesure la dispersion des rendements.", False, id="valid_volatility"),
+        pytest.param("Le niveau de confiance n'est pas la probabilité de subir une perte.", False, id="valid_confidence_negation"),
+        pytest.param("Les performances passées ne garantissent pas les performances futures.", False, id="valid_past_performance_limit"),
+        pytest.param("L'ES ne plafonne pas les pertes.", False, id="valid_loss_cap_negation"),
+        pytest.param("La VaR est un seuil estimé. L’ES n’est pas une perte maximale.", False, id="valid_combined_definitions"),
+    ],
+)
+def test_additional_commentary_reference_cases(monkeypatch, commentary, rejected):
+    report = analysis_report()
+    result = {
+        "metrics": {
+            **report["performance"],
+            **report["risk"]["metrics"],
+            "confidence_level": report["risk"]["confidence_level"],
+        },
+        "commentary": commentary,
+    }
+    monkeypatch.setattr(
+        llm_client,
+        "generate_local_comment",
+        lambda prompt, *, format_schema=None: json.dumps(result, ensure_ascii=False),
+    )
+    if rejected:
+        with pytest.raises(ValueError, match="Misleading financial commentary"):
+            llm_client.generate_local_analysis(report)
+    else:
+        assert llm_client.generate_local_analysis(report) == result

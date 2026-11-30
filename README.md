@@ -84,7 +84,7 @@ From the project directory:
     python -m pip install -r requirements-dev.txt
     python -m pytest -v
 
-The current suite contains 93 tests covering financial calculations,
+The current suite contains 113 tests covering financial calculations,
 market-data checks, backtesting, stress scenarios, reporting,
 the Ollama client, structured metric validation and Streamlit integration.
 LLM calls are mocked in automated tests; live output quality requires
@@ -284,7 +284,12 @@ Without the environment variable, the feature stays disabled.
 Ollama runs on the Mac; the Azure application cannot access its localhost.
 
 Incorrect, missing or unexpected structured metrics are rejected.
-Commentary remains experimental and may contain misleading interpretations.
+Additional mocked reference cases cover selected claims about loss ceilings,
+confidence as loss probability and guarantees of future performance, together
+with correctly negated statements. These tests check the validation pipeline on
+fixed examples; they do not measure live Ollama accuracy or provide exhaustive
+semantic validation. Commentary remains experimental and may contain misleading
+interpretations.
 
 ## Roadmap
 
