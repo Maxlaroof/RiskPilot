@@ -291,6 +291,14 @@ fixed examples; they do not measure live Ollama accuracy or provide exhaustive
 semantic validation. Commentary remains experimental and may contain misleading
 interpretations.
 
+A local three-scenario synthetic evaluation with qwen2.5:3b found an unsupported
+market-wide conclusion from zero portfolio returns. The prompt now explicitly
+limits the data scope to the portfolio. The same three scenarios were rerun:
+all passed the automatic checks and no market-wide state was inferred, but two
+responses still used overly absolute wording. This small set was used to refine
+the prompt, not as an independent benchmark; financial meaning still requires
+review.
+
 ## Roadmap
 
 - Expand input validation and test coverage.
