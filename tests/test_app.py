@@ -1,7 +1,9 @@
 import json
+import logging
 from pathlib import Path
 
 import pandas as pd
+import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
@@ -140,3 +142,51 @@ def test_app_displays_portfolio_analysis(monkeypatch):
     finally:
         st.cache_data.clear()
 
+
+@pytest.mark.parametrize(
+    "failure_stage, error_type, event, level",
+    [
+        ("market", TimeoutError, "market_data_load_failed", logging.ERROR),
+        ("ai", RuntimeError, "local_ai_generation_failed", logging.ERROR),
+        ("ai", ValueError, "local_ai_draft_rejected", logging.WARNING),
+    ],
+    ids=["market_timeout", "ollama_failure", "draft_rejected"],
+)
+def test_app_logs_failures_without_payloads(
+    monkeypatch, caplog, failure_stage, error_type, event, level,
+):
+    private_marker = "PRIVATE_PORTFOLIO_PROMPT_RESPONSE"
+    dates = pd.date_range("2025-01-06", periods=4)
+    prices = pd.DataFrame(
+        {ticker: [100.0, 110.0, 99.0, 105.0] for ticker in ("SPY", "QQQ", "IEF", "GLD")},
+        index=dates,
+    )
+
+    def fail(*args, **kwargs):
+        raise error_type(private_marker)
+
+    def fake_prices(tickers, period):
+        return prices.loc[:, list(tickers)].copy()
+
+    monkeypatch.setattr("market_data.load_prices", fail if failure_stage == "market" else fake_prices)
+    monkeypatch.setenv("RISKPILOT_LOCAL_LLM", "1")
+    monkeypatch.setattr("llm_client.generate_local_analysis", fail)
+    st.cache_data.clear()
+    try:
+        with caplog.at_level(logging.WARNING, logger="riskpilot.app"):
+            app_path = Path(__file__).resolve().parents[1] / "app.py"
+            app = AppTest.from_file(str(app_path), default_timeout=20).run()
+            if failure_stage == "ai":
+                app.button(key="generate_ai_draft").click().run()
+
+        assert len(app.exception) == 0
+        assert len(app.error) == 1
+        records = [record for record in caplog.records if record.name == "riskpilot.app"]
+        assert len(records) == 1
+        record = records[0]
+        assert record.levelno == level
+        assert record.getMessage() == f"{event} error_type={error_type.__name__}"
+        assert private_marker not in record.getMessage()
+        assert record.exc_info is None
+    finally:
+        st.cache_data.clear()

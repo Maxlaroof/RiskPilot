@@ -1,4 +1,5 @@
 import json
+import logging
 import streamlit as st
 import pandas as pd
 from market_data import load_prices
@@ -42,6 +43,8 @@ from reporting import (
 
 import os
 from llm_client import generate_local_analysis
+
+logger = logging.getLogger("riskpilot.app")
 
 
 
@@ -150,6 +153,7 @@ try:
     with st.spinner("Downloading market prices..."):
         prices = cached_load_prices(tuple(tickers), period)
 except Exception as error:
+    logger.error("market_data_load_failed error_type=%s", type(error).__name__)
     st.error(f"Unable to load market data: {error}")
     st.stop()
 
@@ -508,6 +512,10 @@ else:
                         analysis["metrics"], performance_report
                     )
             except (RuntimeError, ValueError) as exc:
+                if isinstance(exc, ValueError):
+                    logger.warning("local_ai_draft_rejected error_type=%s", type(exc).__name__)
+                else:
+                    logger.error("local_ai_generation_failed error_type=%s", type(exc).__name__)
                 st.error(str(exc))
             else:
                 st.text(analysis["commentary"])

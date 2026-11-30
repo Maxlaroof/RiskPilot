@@ -84,7 +84,7 @@ From the project directory:
     python -m pip install -r requirements-dev.txt
     python -m pytest -v
 
-The current suite contains 113 tests covering financial calculations,
+The current suite contains 116 tests covering financial calculations,
 market-data checks, backtesting, stress scenarios, reporting,
 the Ollama client, structured metric validation and Streamlit integration.
 LLM calls are mocked in automated tests; live output quality requires
@@ -157,6 +157,34 @@ recommendation or a production-validated risk system.
 
 Cloud usage is monitored through a budget alert.
 Budget alerts and replica limits do not impose a hard spending cap.
+
+### Runtime diagnostics
+
+Streamlit records failures through the named Python logger `riskpilot.app`:
+
+| Event | Level | Meaning |
+| --- | --- | --- |
+| `market_data_load_failed` | ERROR | Market price loading failed. |
+| `local_ai_generation_failed` | ERROR | Local generation failed technically. |
+| `local_ai_draft_rejected` | WARNING | An AI draft failed validation. |
+
+These RiskPilot event records contain only the event name and exception type.
+They omit exception messages, tracebacks, portfolio data, prompts and AI replies.
+The logger reuses Python logging without adding handlers on Streamlit reruns.
+
+Inspect local container output with `docker logs riskpilot`. On Azure, open the
+dashboard to start a replica if it has scaled to zero, then inspect the
+[console log stream](https://learn.microsoft.com/en-us/azure/container-apps/log-streaming):
+
+```bash
+az containerapp logs show \
+  --name riskpilot-app \
+  --resource-group rg-riskpilot-dev \
+  --type console \
+  --tail 20
+```
+
+This adds application diagnostics; persistent log storage remains disabled.
 
 ### Provision or reapply the Bicep templates
 
