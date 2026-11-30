@@ -23,6 +23,45 @@ https://riskpilot-app.bravewave-db582682.germanywestcentral.azurecontainerapps.i
 The first request may take longer while the application starts.
 Demo availability depends on the project's student cloud credits.
 
+## Demonstration checklist
+
+Use the Azure demo for the analytics walkthrough (about five minutes):
+
+1. Keep SPY 40%, QQQ 25%, IEF 20% and GLD 15%; select **2 years** and
+   **95%** confidence. Confirm that the allocation totals 100%.
+2. Show **Portfolio Concentration**: HHI is 0.285 and effective holdings
+   rounds to 3.51. These depend on weights only. In **Asset Return
+   Correlations**, explain that historical co-movement differs from allocation
+   concentration; correlations depend on the selected observations.
+3. Show performance, drawdown and one-session risk estimates. Explain that
+   VaR is a loss threshold, not a maximum guaranteed loss. Historical ES is
+   the mean loss in the adverse tail defined by historical VaR.
+4. Open **Historical VaR Backtesting**. Each estimate uses the previous
+   252 returns. Explain exceptions and the Kupiec coverage result without
+   presenting a non-rejection as proof that the risk model is correct.
+5. In **Portfolio Stress Testing**, enter shocks of -10%, -10%, 0% and 0%
+   for SPY, QQQ, IEF and GLD respectively. The weighted portfolio impact
+   should be -6.50%. This is a hypothetical scenario, not a forecast.
+6. Compare **Factual Portfolio Summary** with the displayed metrics; download
+   the JSON report and TXT analysis request. Open both files and check the
+   portfolio weights and reported confidence level. The JSON does not export
+   the full dashboard (for example, correlations and stress results).
+7. Optionally change SPY to 39%: the 99% allocation should stop analytics
+   with a validation message. Restore 40% afterwards.
+
+Market data and the rolling date range change over time; historical returns,
+VaR and correlations are not fixed acceptance values. Record the date range
+and deployed commit when capturing demo results. This walkthrough reproduces
+inputs and checks, not an immutable market-data snapshot.
+
+For a separate local AI demonstration, follow **Experimental local AI** below.
+Compare any generated draft with the factual summary and review its meaning;
+passing numerical checks does not certify the commentary. AI stays disabled
+on Azure. Access to Azure console logs was confirmed through both the portal
+and Cloud Shell on 2026-11-30; only startup output was observed, so this does
+not demonstrate a custom failure event emitted in Azure. The three failure
+paths are covered by mocked application tests.
+
 ## Features
 
 - Interactive portfolio editor with ticker and allocation validation.
@@ -332,4 +371,5 @@ review.
 - Expand input validation and test coverage.
 - Evaluate local AI commentary systematically.
 - Strengthen semantic validation beyond numerical checks.
-- Improve observability, documentation and the demo experience.
+- Extend operational diagnostics if needed; persistent log storage remains disabled.
+- Rehearse the demonstration checklist and record the deployed commit and sample dates.
