@@ -156,8 +156,23 @@ Budget alerts and replica limits do not impose a hard spending cap.
 ### Provision or reapply the Bicep templates
 
 Both templates have been applied to the existing Azure resources. OIDC login,
-image deployment and the health check passed afterwards. Provisioning into a
-clean resource group has not yet been tested.
+image deployment and the health check passed afterwards.
+
+On 2026-11-30, both templates were also deployed into a clean temporary resource
+group in `polandcentral`. The environment, application, managed identity, OIDC
+federation and application-scoped role were created successfully. The recreated
+application returned `ok` with HTTP 200; its factual summary and JSON download
+were checked manually. The temporary group was then deleted and `az group exists`
+returned `false`.
+
+This test validated fresh resource provisioning and application startup. The
+new identity was not connected to GitHub Actions during this test; the existing
+installation's OIDC deployment flow was validated separately.
+
+Region selection must satisfy both subscription policy and available quota.
+During this test, `germanywestcentral` had reached its environment quota and
+`francecentral` was disallowed by subscription policy; `polandcentral` passed.
+Check the subscription's allowed-region policy before choosing another region.
 
 Prerequisites:
 
@@ -177,8 +192,13 @@ update their targets if you later change these names.
 
 ```bash
 RESOURCE_GROUP='rg-riskpilot-dev'
+LOCATION='germanywestcentral'
 IMAGE='ghcr.io/maxlaroof/riskpilot:<tested-full-commit-sha>'
 ```
+
+`LOCATION` above is the existing installation's region. For a fresh installation,
+select an allowed region with quota available; the clean test used `polandcentral`.
+Use the same location for both templates.
 
 Provision the environment and application. Review the preview before confirming:
 
@@ -187,7 +207,7 @@ az deployment group create \
   --name riskpilot-infra \
   --resource-group "$RESOURCE_GROUP" \
   --template-file ~/main.bicep \
-  --parameters image="$IMAGE" \
+  --parameters image="$IMAGE" location="$LOCATION" \
   --mode Incremental \
   --confirm-with-what-if \
   --proceed-if-no-change \
@@ -208,7 +228,7 @@ az deployment group create \
   --name riskpilot-github-identity \
   --resource-group "$RESOURCE_GROUP" \
   --template-file ~/github-identity.bicep \
-  --parameters existingRoleAssignmentName="$EXISTING_ROLE_ASSIGNMENT" \
+  --parameters existingRoleAssignmentName="$EXISTING_ROLE_ASSIGNMENT" location="$LOCATION" \
   --mode Incremental \
   --confirm-with-what-if \
   --proceed-if-no-change \
@@ -267,5 +287,4 @@ Commentary remains experimental and may contain misleading interpretations.
 - Evaluate local AI commentary systematically.
 - Strengthen semantic validation beyond numerical checks.
 - Add portfolio diversification analysis.
-- Validate Bicep provisioning from a clean resource group.
 - Improve observability, documentation and the demo experience.

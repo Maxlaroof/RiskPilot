@@ -7,10 +7,11 @@
 
 ## Suivi
 - Objectif : projet professionnel Python/LLM/Docker/Azure, zéro dépense personnelle.
-- Terminé : moteur financier, backtesting/Kupiec, stress, rapports JSON/TXT, synthèse factuelle, Docker, CI/GHCR et Azure.
+- Terminé : moteur financier, backtesting/Kupiec, stress, rapports JSON/TXT, synthèse factuelle, Docker, CI/GHCR, Azure et modèles Bicep environnement/application/identité/OIDC/rôle.
 - IA locale : Ollama qwen2.5:3b, client Python, Streamlit et validation structurée des indicateurs ; commentaire expérimental.
-- Validation : 67 tests ; Bicep environnement/application et identité/OIDC/rôle appliqués ; CI 1543f93 et déploiement OIDC verts ; health HTTP 200 ; IA désactivée sur Azure.
-- En cours : actualisation du README et formalisation de la procédure Bicep ; recréation complète non encore testée.
-- Suite : vérifier et publier la documentation, puis valider une recréation complète avant de déclarer l’infrastructure entièrement reproductible.
+- Validation : 67 tests ; CI 7fa804c et déploiement OIDC verts ; recréation en polandcentral le 2026-11-30 : deux déploiements réussis, HTTP 200, synthèse et téléchargement JSON OK ; groupe temporaire supprimé (exists=false) ; IA désactivée sur Azure.
+- En cours : publication du résultat de recréation et des contraintes régionales dans le README existant.
+- Suite : publier le jalon, puis ajouter une analyse de concentration/diversification du portefeuille avec tests ciblés.
+- Limite : validation numérique ≠ validation du sens financier ; la nouvelle identité de test n’a pas été utilisée par GitHub Actions.
 
 - Mode pédagogique : fournir le code, son emplacement et les commandes ; aucune modification directe ni publication sans demande explicite.
