@@ -7,11 +7,11 @@
 
 ## Suivi
 - Objectif : projet professionnel Python/LLM/Docker/Azure, zéro dépense personnelle.
-- Terminé : moteur financier, backtesting/Kupiec, stress, rapports JSON/TXT, synthèse factuelle, Docker, CI/GHCR, Azure et modèles Bicep environnement/application/identité/OIDC/rôle.
+- Terminé : moteur financier, backtesting/Kupiec, stress, rapports JSON/TXT, synthèse factuelle, concentration par poids validée sur Azure, Docker, CI/GHCR et infrastructure Bicep recréée/testée/nettoyée.
 - IA locale : Ollama qwen2.5:3b, client Python, Streamlit et validation structurée des indicateurs ; commentaire expérimental.
-- Validation : 80 tests réussis dans une copie de préparation ; dernière CI 233e181 verte ; recréation polandcentral validée et groupe supprimé ; IA désactivée sur Azure.
-- En cours : application et publication de l’indicateur de concentration par poids (HHI et nombre effectif de positions).
-- Suite : appliquer le patch, vérifier la CI et les indicateurs sur Azure ; diversification au-delà des poids encore à compléter.
+- Validation : 93 tests réussis dans une copie de préparation ; dernière CI 19c2ecd verte ; concentration Azure 0.285 / 3.51 confirmée ; recréation polandcentral validée et groupe supprimé ; IA désactivée sur Azure.
+- En cours : application et publication de la matrice de corrélations historiques sur les rendements journaliers communs ; séries constantes laissées indéfinies.
+- Suite : appliquer le patch, vérifier les tests et la CI, puis contrôler la matrice sur Azure ; évaluation IA et observabilité restent au programme.
 - Limite : validation numérique ≠ validation du sens financier ; la nouvelle identité de test n’a pas été utilisée par GitHub Actions.
 
 - Mode pédagogique : fournir le code, son emplacement et les commandes ; aucune modification directe ni publication sans demande explicite.

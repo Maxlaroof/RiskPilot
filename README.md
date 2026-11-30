@@ -31,6 +31,7 @@ Demo availability depends on the project's student cloud credits.
 - Configurable price history and risk confidence level.
 - Weighted daily portfolio returns.
 - Portfolio weight concentration (HHI) and effective number of holdings.
+- Historical Pearson correlation matrix on shared daily returns; constant-series correlations remain undefined.
 - Historical Value at Risk (VaR).
 - Parametric VaR under a normal-distribution assumption.
 - Historical Expected Shortfall (ES).
@@ -83,7 +84,7 @@ From the project directory:
     python -m pip install -r requirements-dev.txt
     python -m pytest -v
 
-The current suite contains 80 tests covering financial calculations,
+The current suite contains 93 tests covering financial calculations,
 market-data checks, backtesting, stress scenarios, reporting,
 the Ollama client, structured metric validation and Streamlit integration.
 LLM calls are mocked in automated tests; live output quality requires
@@ -290,5 +291,4 @@ Commentary remains experimental and may contain misleading interpretations.
 - Expand input validation and test coverage.
 - Evaluate local AI commentary systematically.
 - Strengthen semantic validation beyond numerical checks.
-- Extend diversification analysis beyond allocation weights.
 - Improve observability, documentation and the demo experience.

@@ -5,6 +5,7 @@ from market_data import load_prices
 from portfolio import (
     calculate_portfolio_returns,
     calculate_weight_concentration,
+    calculate_return_correlations,
 )
 from risk import (
     calculate_historical_var,
@@ -185,6 +186,18 @@ st.dataframe(
 
 st.caption(
     f"{len(portfolio_returns)} daily returns available for risk calculations."
+)
+
+st.subheader("Asset Return Correlations")
+return_correlations = calculate_return_correlations(daily_returns)
+st.dataframe(
+    return_correlations.style.format("{:.2f}", na_rep="—"),
+    width="stretch",
+)
+st.caption(
+    "Historical Pearson correlations using the same daily observations for all assets. "
+    "Undefined values (for constant series) are shown as —. "
+    "Correlations may change over time."
 )
 
 st.header("Portfolio Risk")

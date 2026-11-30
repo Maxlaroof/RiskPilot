@@ -38,3 +38,21 @@ def calculate_weight_concentration(weights):
         raise ValueError("Weights must sum to 100%")
 
     return float(values @ values)
+
+
+def calculate_return_correlations(daily_returns):
+    """Return Pearson correlations using common, finite return observations."""
+    if not isinstance(daily_returns, pd.DataFrame):
+        raise ValueError("Returns must be a DataFrame")
+    if daily_returns.empty or len(daily_returns) < 2:
+        raise ValueError("At least two observations and one asset are required")
+    if not daily_returns.columns.is_unique:
+        raise ValueError("Asset labels must be unique")
+
+    values = daily_returns.to_numpy()
+    if values.dtype.kind not in "iuf":
+        raise ValueError("Returns must be real numeric values")
+    if not np.isfinite(values).all():
+        raise ValueError("Returns must contain only finite common observations")
+
+    return daily_returns.corr(method="pearson", min_periods=2)

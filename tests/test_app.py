@@ -42,6 +42,16 @@ def test_app_displays_portfolio_analysis(monkeypatch):
         assert len(app.exception) == 0
         assert len(app.error) == 0
 
+        correlation_matrix = next(
+            element.value for element in app.dataframe
+            if list(element.value.index) == ["SPY", "QQQ", "IEF", "GLD"]
+            and list(element.value.columns) == ["SPY", "QQQ", "IEF", "GLD"]
+        )
+        expected_correlations = pd.DataFrame(
+            1.0, index=prices.columns, columns=prices.columns,
+        )
+        pd.testing.assert_frame_equal(correlation_matrix, expected_correlations)
+
         metrics = {
             metric.label: metric.value
             for metric in app.metric
@@ -113,6 +123,19 @@ def test_app_displays_portfolio_analysis(monkeypatch):
         assert report["history"]["return_observations"] == 3
         assert abs(report["performance"]["cumulative_return"] - 0.05) < 1e-10
         assert len(app.get("download_button")) == 2
+
+        prices["GLD"] = 100.0
+        st.cache_data.clear()
+        app.run()
+        assert len(app.exception) == 0
+        assert len(app.error) == 0
+        constant_matrix = next(
+            element.value for element in app.dataframe
+            if list(element.value.index) == ["SPY", "QQQ", "IEF", "GLD"]
+            and list(element.value.columns) == ["SPY", "QQQ", "IEF", "GLD"]
+        )
+        assert constant_matrix.loc["GLD"].isna().all()
+        assert constant_matrix["GLD"].isna().all()
 
     finally:
         st.cache_data.clear()
