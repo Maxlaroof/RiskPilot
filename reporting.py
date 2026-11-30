@@ -243,3 +243,51 @@ def validate_commentary(commentary):
     ]
     if any(re.search(pattern, normalized) for pattern in patterns):
         raise ValueError("Misleading financial commentary.")
+
+
+def build_performance_observations(report):
+    """Build reference observations, not a validator of free-form AI meaning."""
+    try:
+        performance = report["performance"]
+        cumulative_return = performance["cumulative_return"]
+        maximum_drawdown = performance["maximum_drawdown"]
+    except (KeyError, TypeError) as exc:
+        raise ValueError("Cumulative return and maximum drawdown are required.") from exc
+
+    for value in (cumulative_return, maximum_drawdown):
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+        ):
+            raise ValueError("Observation metrics must be finite real numbers.")
+    if cumulative_return < -1 or not -1 <= maximum_drawdown <= 0:
+        raise ValueError("Observation metrics are outside long-only return bounds.")
+    if cumulative_return < 0 and maximum_drawdown > cumulative_return:
+        raise ValueError("Maximum drawdown cannot be smaller than the net loss.")
+
+    if cumulative_return > 0:
+        direction = "positive"
+        return_statement = "Le rendement cumulé est positif sur la période observée."
+    elif cumulative_return < 0:
+        direction = "negative"
+        return_statement = "Le rendement cumulé est négatif sur la période observée."
+    else:
+        direction = "zero"
+        return_statement = (
+            "Le rendement cumulé est nul sur la période observée ; "
+            "cela ne décrit pas les fluctuations intermédiaires."
+        )
+
+    drawdown_observed = maximum_drawdown < 0
+    drawdown_statement = (
+        "Un recul depuis un sommet a été observé sur cette période."
+        if drawdown_observed else
+        "Aucun recul depuis un sommet n'a été observé sur cette période ; "
+        "cela ne signifie pas une absence de risque."
+    )
+    return {
+        "cumulative_return_direction": direction,
+        "drawdown_observed": drawdown_observed,
+        "reference_commentary": return_statement + " " + drawdown_statement,
+    }

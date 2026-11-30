@@ -387,6 +387,39 @@ responses still used overly absolute wording. This small set was used to refine
 the prompt, not as an independent benchmark; financial meaning still requires
 review.
 
+### Reference observations for AI review
+
+`reporting.build_performance_observations(report)` derives two observations
+from unrounded `cumulative_return` and `maximum_drawdown`, plus a fixed French
+reference text. It performs no market-data lookup and does not modify the report.
+
+| Metric condition | Reference observation |
+| --- | --- |
+| Cumulative return greater than zero | Positive historical cumulative return |
+| Cumulative return less than zero | Negative historical cumulative return |
+| Cumulative return equal to zero | Zero net return; intermediate fluctuations are unknown from this metric alone |
+| Maximum drawdown less than zero | A decline from a previous peak occurred in the observed path |
+| Maximum drawdown equal to zero | No such decline was observed; this does not establish absence of risk |
+
+The drawdown calculation includes the initial portfolio value. Inputs must
+be finite real numbers (excluding booleans); cumulative return cannot be below
+-100%, drawdown must lie between -100% and zero, and its magnitude must cover
+any net loss. Comparisons use the unrounded values, so a tiny nonzero return
+may display as 0.00% while retaining a nonzero reference sign.
+
+Tests derive metrics from increasing, declining and recovering return paths,
+including zero net return with an interim drawdown, and check small nonzero
+values and invalid inputs. These are deterministic reference tests, not live
+LLM accuracy measurements. This helper is not yet wired into the AI prompt,
+Streamlit interface or exports and does not validate free-form commentary.
+Human review must still check signs, the peak-to-trough meaning of drawdown,
+and the absence of unsupported risk rankings, forecasts or market claims.
+
+The three manual SPY/IEF/QQQ trials on 2026-11-30 returned the same historical
+limitations text, consistent with the existing prompt. A separate descriptive
+prompt trial was not adopted: two outputs were rejected, and an accepted zero
+case misinterpreted drawdown. The existing local AI prompt remains unchanged.
+
 ## Roadmap
 
 - Expand input validation and test coverage.

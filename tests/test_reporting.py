@@ -225,3 +225,60 @@ def test_structured_metrics_reject_wrong_keys(change):
         metrics["invented_metric"] = 0.01
     with pytest.raises(ValueError, match="metric names"):
         validate_structured_metrics(metrics, summary_report())
+
+from reporting import build_performance_observations
+from performance import calculate_cumulative_returns, calculate_drawdowns
+
+
+@pytest.mark.parametrize("daily_returns,direction,drawdown", [
+    ([0.10, 0.10], "positive", False),
+    ([-0.10, 0.20], "positive", True),
+    ([-0.10, -0.10], "negative", True),
+    ([0.10, -0.10], "negative", True),
+    ([0.0, 0.0], "zero", False),
+    ([-0.50, 1.0], "zero", True),
+    ([1.0, -0.50], "zero", True),
+    ([-1.0, 0.0], "negative", True),
+])
+def test_observations_follow_compounded_path(daily_returns, direction, drawdown):
+    returns = pd.Series(daily_returns)
+    report = {"performance": {
+        "cumulative_return": float(calculate_cumulative_returns(returns).iloc[-1]),
+        "maximum_drawdown": float(calculate_drawdowns(returns).min()),
+    }}
+    before = json.dumps(report)
+    result = build_performance_observations(report)
+    assert result["cumulative_return_direction"] == direction
+    assert result["drawdown_observed"] is drawdown
+    assert isinstance(result["reference_commentary"], str)
+    assert json.loads(json.dumps(result, allow_nan=False)) == result
+    assert json.dumps(report) == before
+
+
+@pytest.mark.parametrize("cumulative,drawdown,direction,observed", [
+    (1e-12, 0.0, "positive", False),
+    (-1e-12, -1e-12, "negative", True),
+    (0.0, -1e-12, "zero", True),
+])
+def test_observations_use_unrounded_metrics(cumulative, drawdown, direction, observed):
+    result = build_performance_observations({"performance": {
+        "cumulative_return": cumulative, "maximum_drawdown": drawdown,
+    }})
+    assert result["cumulative_return_direction"] == direction
+    assert result["drawdown_observed"] is observed
+
+
+@pytest.mark.parametrize("report", [
+    {}, None, {"performance": {}}, {"performance": None},
+    {"performance": {"cumulative_return": 0.1}},
+] + [
+    {"performance": {"cumulative_return": cumulative, "maximum_drawdown": drawdown}}
+    for cumulative, drawdown in [
+        (float("nan"), -0.1), (0.1, float("inf")),
+        (True, -0.1), (0.1, False), ("0.1", -0.1), (0.1, None),
+        (-1.01, -1.0), (0.1, -1.01), (0.1, 0.01), (-0.2, -0.1),
+    ]
+])
+def test_observations_reject_invalid_or_inconsistent_metrics(report):
+    with pytest.raises(ValueError):
+        build_performance_observations(report)
