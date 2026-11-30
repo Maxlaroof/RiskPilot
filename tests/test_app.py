@@ -56,6 +56,8 @@ def test_app_displays_portfolio_analysis(monkeypatch):
             "Annualized Return",
             "Annualized Volatility",
             "Maximum Drawdown",
+            "Weight concentration (HHI)",
+            "Effective number of holdings",
         }
 
         report = json.loads(app.json[0].value)
@@ -103,6 +105,8 @@ def test_app_displays_portfolio_analysis(monkeypatch):
         assert expected_labels.issubset(metrics)
         assert metrics["Cumulative Return"] == "5.00%"
         assert metrics["Maximum Drawdown"] == "-10.00%"
+        assert metrics["Weight concentration (HHI)"] == "0.285"
+        assert metrics["Effective number of holdings"] == "3.51"
 
         report = json.loads(app.json[0].value)
         assert report["report_type"] == "portfolio_performance"

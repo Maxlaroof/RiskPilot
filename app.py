@@ -2,7 +2,10 @@ import json
 import streamlit as st
 import pandas as pd
 from market_data import load_prices
-from portfolio import calculate_portfolio_returns
+from portfolio import (
+    calculate_portfolio_returns,
+    calculate_weight_concentration,
+)
 from risk import (
     calculate_historical_var,
     calculate_parametric_var,
@@ -129,6 +132,16 @@ weights = pd.Series(
 
 st.write("Weights prepared for calculations")
 st.dataframe(weights)
+
+st.subheader("Portfolio Concentration")
+weight_hhi = calculate_weight_concentration(weights)
+concentration_col, effective_col = st.columns(2)
+concentration_col.metric("Weight concentration (HHI)", f"{weight_hhi:.3f}")
+effective_col.metric("Effective number of holdings", f"{1.0 / weight_hhi:.2f}")
+st.caption(
+    "HHI is the sum of squared allocation weights; effective holdings = 1 / HHI. "
+    "These measures do not account for correlations or overlapping fund holdings."
+)
 
 st.header("Historical Prices")
 

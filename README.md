@@ -30,6 +30,7 @@ Demo availability depends on the project's student cloud credits.
 - Cached market data retrieval.
 - Configurable price history and risk confidence level.
 - Weighted daily portfolio returns.
+- Portfolio weight concentration (HHI) and effective number of holdings.
 - Historical Value at Risk (VaR).
 - Parametric VaR under a normal-distribution assumption.
 - Historical Expected Shortfall (ES).
@@ -82,7 +83,7 @@ From the project directory:
     python -m pip install -r requirements-dev.txt
     python -m pytest -v
 
-The current suite contains 67 tests covering financial calculations,
+The current suite contains 80 tests covering financial calculations,
 market-data checks, backtesting, stress scenarios, reporting,
 the Ollama client, structured metric validation and Streamlit integration.
 LLM calls are mocked in automated tests; live output quality requires
@@ -128,6 +129,9 @@ and LLM responses.
 ## Financial assumptions and limitations
 
 - Portfolio weights are long-only and total 100%.
+- Weight concentration uses HHI = sum of squared decimal allocation weights;
+  effective holdings = 1 / HHI. These measures do not account for correlations
+  or overlapping fund holdings ([MSCI IndexMetrics](https://www.msci.com/documents/10199/402635a5-fd5d-498e-985a-1bec8ff8d8b1)).
 - The return calculation assumes daily rebalancing to the selected weights.
 - Transaction costs, taxes and slippage are excluded.
 - Annualization assumes 252 trading sessions per year.
@@ -286,5 +290,5 @@ Commentary remains experimental and may contain misleading interpretations.
 - Expand input validation and test coverage.
 - Evaluate local AI commentary systematically.
 - Strengthen semantic validation beyond numerical checks.
-- Add portfolio diversification analysis.
+- Extend diversification analysis beyond allocation weights.
 - Improve observability, documentation and the demo experience.

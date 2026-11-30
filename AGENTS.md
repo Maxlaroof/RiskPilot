@@ -9,9 +9,9 @@
 - Objectif : projet professionnel Python/LLM/Docker/Azure, zéro dépense personnelle.
 - Terminé : moteur financier, backtesting/Kupiec, stress, rapports JSON/TXT, synthèse factuelle, Docker, CI/GHCR, Azure et modèles Bicep environnement/application/identité/OIDC/rôle.
 - IA locale : Ollama qwen2.5:3b, client Python, Streamlit et validation structurée des indicateurs ; commentaire expérimental.
-- Validation : 67 tests ; CI 7fa804c et déploiement OIDC verts ; recréation en polandcentral le 2026-11-30 : deux déploiements réussis, HTTP 200, synthèse et téléchargement JSON OK ; groupe temporaire supprimé (exists=false) ; IA désactivée sur Azure.
-- En cours : publication du résultat de recréation et des contraintes régionales dans le README existant.
-- Suite : publier le jalon, puis ajouter une analyse de concentration/diversification du portefeuille avec tests ciblés.
+- Validation : 80 tests réussis dans une copie de préparation ; dernière CI 233e181 verte ; recréation polandcentral validée et groupe supprimé ; IA désactivée sur Azure.
+- En cours : application et publication de l’indicateur de concentration par poids (HHI et nombre effectif de positions).
+- Suite : appliquer le patch, vérifier la CI et les indicateurs sur Azure ; diversification au-delà des poids encore à compléter.
 - Limite : validation numérique ≠ validation du sens financier ; la nouvelle identité de test n’a pas été utilisée par GitHub Actions.
 
 - Mode pédagogique : fournir le code, son emplacement et les commandes ; aucune modification directe ni publication sans demande explicite.
