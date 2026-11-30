@@ -62,6 +62,27 @@ and Cloud Shell on 2026-11-30; only startup output was observed, so this does
 not demonstrate a custom failure event emitted in Azure. The three failure
 paths are covered by mocked application tests.
 
+### Recorded Azure checks — 2026-11-30
+
+The user verified the following on the public Azure application:
+
+- Default weights: SPY 40%, QQQ 25%, IEF 20%, GLD 15%; two-year history
+  and 95% confidence. Concentration and correlation displays had also been
+  checked in the earlier walkthrough.
+- Shocks of -10%, -10%, 0%, 0% produced a portfolio return of **-6.50%**.
+- JSON and TXT downloads worked. The JSON embedded in the TXT matched the
+  separately downloaded JSON, including weights and confidence level.
+- The exported sample contained **499 daily returns**, from **2024-12-03**
+  through **2026-11-30**. This is a dated observation, not a fixed fixture.
+- Reducing SPY to 39% produced a 99% allocation and the expected validation
+  message, stopping the analytics workflow. Restore SPY to 40% for the demo.
+
+Repository checkpoint: `aefb56b` (documentation); the exact running image SHA
+was not captured with these manual checks. These observations complement
+unit tests and CI health checks; they are not a full financial model audit
+or a fresh qualitative review of the local AI. The prototype supports a
+technical demonstration; systematic AI evaluation remains an open work item.
+
 ## Features
 
 - Interactive portfolio editor with ticker and allocation validation.
@@ -372,4 +393,4 @@ review.
 - Evaluate local AI commentary systematically.
 - Strengthen semantic validation beyond numerical checks.
 - Extend operational diagnostics if needed; persistent log storage remains disabled.
-- Rehearse the demonstration checklist and record the deployed commit and sample dates.
+- For future demonstrations, capture the exact running image SHA alongside sample dates.
