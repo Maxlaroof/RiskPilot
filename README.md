@@ -512,6 +512,47 @@ The frozen V1 is tag `v1.0.0`, commit `b4c07ee`. V2 priorities requested on
 visual redesign. The first preparation patch makes the Ollama connection
 configurable; it does not deploy an inference service or enable AI on Azure.
 
+### CPU inference backend — prepared, not deployed
+
+`infra/llm.bicep` adds a separate `riskpilot-llm` Container App in the existing
+`riskpilot-env`; it does not change `riskpilot-app` or create an environment,
+storage account, GPU, role assignment or paid logging workspace.
+The candidate size is **2 vCPU / 4 GiB**, Consumption, **0–1 replica**,
+with an HTTP scale-down cooldown of 60 seconds. Its ingress is internal,
+HTTPS-only externally to the container; the container itself listens on 11434.
+Do not add an environment HTTP route exposing this app to the public internet.
+Ollama is configured for one parallel request and one loaded model, a context
+of 4096 tokens and unloading after generation. The probes check the server,
+not model quality, model presence or inference latency.
+
+The required `image` parameter must identify a Linux amd64 image containing
+Ollama and the existing `qwen2.5:3b` model already downloaded. That image is
+not supplied by this patch. Creating and testing it is the next step; do not
+substitute the bare Ollama image, which does not include that model.
+Keep the website AI flag off until inference is measured from the environment.
+Only after that check will the generated `ollamaOrigin` configure the website.
+The local compilation check passed using Bicep 0.49.2; the normal CI now compiles
+this third template as well. Compilation does not prove Azure capacity.
+
+**Budget estimate, retrieved 2026-12-06:** the official Retail Prices API
+(`2023-01-01-preview`, EUR, Germany West Central) returned active rates of
+EUR 0.000022 per vCPU-second and EUR 0.000003 per GiB-second.
+At 2 vCPU / 4 GiB, `3600 * (2 * 0.000022 + 4 * 0.000003)` is **EUR 0.2016 per
+active hour**, or EUR 2.016 for ten active hours, before the monthly free grant,
+tax and any other metered charges. Startup, loading and scale-down delay can
+extend billable time; this is not a per-answer quote or a spending cap.
+The free grant is shared with the existing site, and other resources continue
+to consume credit. The account showed EUR 89.71 remaining and spending limit
+`On`; credit expiration has not been established. No new resource has been
+created. Performance, resource availability and actual usage remain unverified.
+
+Sources: [Retail Prices API](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices),
+[Container Apps pricing](https://azure.microsoft.com/en-us/pricing/details/container-apps/),
+[Ollama environment options](https://docs.ollama.com/faq).
+The 3B model has a [Qwen Research license](https://ollama.com/library/qwen2.5:3b-instruct/blobs/b5c0e5cf74cf),
+not Apache 2.0. Preserve its license and required notice when packaging model
+weights for this noncommercial prototype; reassess licensing for commercial use.
+
 ### Server-side LLM configuration
 
 | Variable | Meaning |

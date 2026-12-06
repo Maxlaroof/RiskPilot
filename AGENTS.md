@@ -19,9 +19,11 @@
 - Clôture V1 préparée : README avec pitch, trois captures utilisateur antérieures, rapport JSON téléchargé et TXT correspondant vérifié ; aucun changement de code applicatif.
 - V1 clôturée : tag v1.0.0 vérifié sur b4c07ee ; CI et déploiement 46511266803 réussis.
 - V2 demandée le 2026-12-04 : LLM réellement accessible depuis le site Azure sans le Mac (priorité), sélection/ajout de titres plus intuitifs, design enrichi ; préserver zéro dépense personnelle.
-- Premier lot V2 préparé : origine Ollama configurable côté serveur (HTTPS distant), nouveau drapeau RISKPILOT_LLM_ENABLED avec compatibilité locale, libellés de génération adaptés ; 116 tests ciblés passent dans une copie, services simulés. Aucun modèle distant déployé, aucune ressource cloud créée.
-- Suite V2 : confirmer crédits/limite de dépenses et quotas avant choix final d’hébergement ; tester mémoire/latence, provisionner puis obtenir une vraie génération depuis le site. Ne pas annoncer le LLM public opérationnel avant cet essai.
-- Avancement : V1 présentable terminée ; V2 démarrée, premier lot préparé et testé sans publication ni inférence distante. Aucun pourcentage V2 avant critères détaillés. Qualité sémantique du commentaire à distinguer du fonctionnement réel du LLM.
+- Premier lot V2 publié : b418248, origine Ollama configurable et drapeau RISKPILOT_LLM_ENABLED ; 116 tests ciblés confirmés par l’utilisateur, CI/déploiement 47679103518 réussis. Aucun modèle distant déployé.
+- Budget vérifié le 2026-12-06 : 89,71 EUR de crédits affichés, abonnement Enabled et limite On ; expiration inconnue. Les deux lectures des quotas renvoient value: [] ; ne pas en déduire zéro ou capacité disponible.
+- Deuxième lot préparé : infra/llm.bicep compilé avec Bicep 0.49.2, serveur CPU 2 vCPU/4 GiB interne, 0–1 réplique, compilation ajoutée à la CI. Estimation publique EUR 0,2016/heure active hors franchise/taxes/frais annexes, pas un plafond.
+- Suite V2 : appliquer le modèle d’infrastructure ; préparer et tester une image Linux amd64 avec le modèle embarqué et sa licence/notice, puis what-if et déploiement d’essai. Tester mémoire/latence et vraie génération depuis le site avant activation ; ne pas repartir dans une recherche de quotas tant qu’aucun refus concret ne survient.
+- Avancement : V1 présentable terminée ; V2 en cours, premier lot livré, backend préparé mais sans image packagée ni inférence distante. Aucun pourcentage V2 avant critères détaillés. Qualité sémantique du commentaire à distinguer du fonctionnement réel du LLM.
 - Limite : validation numérique ≠ validation du sens financier ; la nouvelle identité de test n’a pas été utilisée par GitHub Actions.
 
 - Mode pédagogique : fournir le code, son emplacement et les commandes ; aucune modification directe ni publication sans demande explicite.

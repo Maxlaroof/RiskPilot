@@ -22,6 +22,7 @@ jobs:
         run: |
           az bicep build --file infra/main.bicep --stdout > /dev/null
           az bicep build --file infra/github-identity.bicep --stdout > /dev/null
+          az bicep build --file infra/llm.bicep --stdout > /dev/null
 
       - name: Set up Python
         uses: actions/setup-python@v7
