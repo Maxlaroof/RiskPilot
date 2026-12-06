@@ -498,8 +498,8 @@ else:
     st.text(build_factual_summary(performance_report))
     st.caption("Generated from calculated metrics using fixed definitions.")
 
-    if os.getenv("RISKPILOT_LOCAL_LLM") == "1":
-        st.subheader("Experimental AI Draft")
+    if os.getenv("RISKPILOT_LLM_ENABLED", os.getenv("RISKPILOT_LOCAL_LLM", "0")) == "1":
+        st.subheader("AI Portfolio Summary")
         st.warning(
             "Unvalidated AI draft: may contain factual or financial errors. "
             "Check against the factual summary above."
@@ -516,14 +516,14 @@ else:
                 st.text(observations["reference_commentary"])
                 st.caption("Calculated from unrounded metrics; no LLM generation.")
             with draft_column:
-                st.markdown("**Local AI commentary**")
+                st.markdown("**AI commentary**")
                 st.caption(
                     "Compare meaning with the Python reference and factual summary. "
                     "This display does not automatically validate the commentary."
                 )
-                if st.button("Generate local AI draft", key="generate_ai_draft"):
+                if st.button("Generate AI summary", key="generate_ai_draft"):
                     try:
-                        with st.spinner("Generating locally..."):
+                        with st.spinner("Generating AI summary..."):
                             analysis = generate_local_analysis(performance_report)
                             validate_structured_metrics(
                                 analysis["metrics"], performance_report

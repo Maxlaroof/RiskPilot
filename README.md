@@ -427,7 +427,7 @@ From the project directory, with Ollama running:
 
     RISKPILOT_LOCAL_LLM=1 conda run -n riskpilot python -m streamlit run app.py --server.port 8503
 
-Open http://localhost:8503 and select Generate local AI draft.
+Open http://localhost:8503 and select Generate AI summary.
 Without the environment variable, the feature stays disabled.
 Ollama runs on the Mac; the Azure application cannot access its localhost.
 
@@ -504,6 +504,50 @@ The three manual SPY/IEF/QQQ trials on 2026-11-30 returned the same historical
 limitations text, consistent with the existing prompt. A separate descriptive
 prompt trial was not adopted: two outputs were rejected, and an accepted zero
 case misinterpreted drawdown. The local AI task now uses the factual summary as its reformulation source.
+
+## Version 2 — in progress
+
+The frozen V1 is tag `v1.0.0`, commit `b4c07ee`. V2 priorities requested on
+2026-12-04 are a real site-accessible LLM, clearer holding selection and a
+visual redesign. The first preparation patch makes the Ollama connection
+configurable; it does not deploy an inference service or enable AI on Azure.
+
+### Server-side LLM configuration
+
+| Variable | Meaning |
+| --- | --- |
+| `RISKPILOT_LLM_ENABLED` | `1` enables the AI panel; `0` disables it. Overrides the legacy flag when set. |
+| `RISKPILOT_OLLAMA_URL` | Ollama server origin, default `http://127.0.0.1:11434`; `/api/generate` is appended by the client. |
+| `RISKPILOT_LOCAL_LLM` | Legacy panel flag, still supported when the new flag is absent. |
+
+Remote origins require HTTPS and cannot include credentials, a path, query
+or fragment. HTTP is accepted only for localhost/loopback. Set the origin in
+server configuration, not in a portfolio input. The chosen server must expose
+the Ollama generate API with the existing model available; this is not a
+universal provider adapter. The prompt, metric validation and timeouts are
+unchanged. The UI now uses deployment-neutral generation labels while retaining
+the financial-meaning warning. Existing Bicep defaults do not enable AI.
+
+Local check, from the project directory with Ollama running:
+
+```bash
+RISKPILOT_LLM_ENABLED=1 conda run -n riskpilot python -m streamlit run app.py --server.port 8504
+```
+
+Tests exercise URL selection, rejection of invalid origins before networking,
+and explicit enable/disable flag precedence using mocked services. A passing
+suite does not establish a deployed cloud LLM or acceptable cloud latency.
+The next acceptance check is an actual response from the deployed site without
+using the developer's Mac, with the factual summary still available on failure.
+
+Before provisioning inference, confirm remaining student credits and spending
+limit, regional quotas, model memory needs and measured response time. Ollama
+supports [CPU-only Docker inference](https://github.com/ollama/ollama/blob/main/docs/docker.mdx).
+An internal Container App is a candidate backend; review its
+[ingress configuration](https://learn.microsoft.com/en-us/azure/container-apps/ingress-overview)
+before exposing it. Neither this patch nor its tests create cloud resources.
+Student credit balance is available through the
+[Microsoft-documented Sponsorships portal](https://learn.microsoft.com/en-us/azure/cost-management-billing/manage/azurestudents-subscription-disabled).
 
 ## After version 1 — optional improvements
 

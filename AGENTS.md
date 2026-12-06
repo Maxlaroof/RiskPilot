@@ -17,8 +17,11 @@
 - Panneau local publié : 75115ab ; affichage et génération confirmés par captures utilisateur.
 - Jalon local IA : reformulation chiffrée observée le 2026-11-30 ; 98 tests ciblés confirmés par l’utilisateur. Le paragraphe accepté assimile encore collectivement VaR/ES à des seuils : erreur pour l’ES, non détectée automatiquement. Contrôles numériques conservés, aucune validation sémantique complète.
 - Clôture V1 préparée : README avec pitch, trois captures utilisateur antérieures, rapport JSON téléchargé et TXT correspondant vérifié ; aucun changement de code applicatif.
-- Suite de clôture : appliquer et publier le dossier, vérifier la CI du commit final, puis créer et publier le tag v1.0.0 sur ce commit. Après clôture, corrections et fonctionnalités uniquement sur demande de l’utilisateur ; aucun nouveau chantier IA automatique.
-- Avancement V1 : dossier de présentation et vérifications préparés ; publication finale, CI et tag encore à terminer. Une fois ces étapes confirmées, le périmètre V1 présentable sera clos ; les limites de l’IA restent documentées hors des critères de clôture. Les pourcentages précédents étaient indicatifs.
+- V1 clôturée : tag v1.0.0 vérifié sur b4c07ee ; CI et déploiement 46511266803 réussis.
+- V2 demandée le 2026-12-04 : LLM réellement accessible depuis le site Azure sans le Mac (priorité), sélection/ajout de titres plus intuitifs, design enrichi ; préserver zéro dépense personnelle.
+- Premier lot V2 préparé : origine Ollama configurable côté serveur (HTTPS distant), nouveau drapeau RISKPILOT_LLM_ENABLED avec compatibilité locale, libellés de génération adaptés ; 116 tests ciblés passent dans une copie, services simulés. Aucun modèle distant déployé, aucune ressource cloud créée.
+- Suite V2 : confirmer crédits/limite de dépenses et quotas avant choix final d’hébergement ; tester mémoire/latence, provisionner puis obtenir une vraie génération depuis le site. Ne pas annoncer le LLM public opérationnel avant cet essai.
+- Avancement : V1 présentable terminée ; V2 démarrée, premier lot préparé et testé sans publication ni inférence distante. Aucun pourcentage V2 avant critères détaillés. Qualité sémantique du commentaire à distinguer du fonctionnement réel du LLM.
 - Limite : validation numérique ≠ validation du sens financier ; la nouvelle identité de test n’a pas été utilisée par GitHub Actions.
 
 - Mode pédagogique : fournir le code, son emplacement et les commandes ; aucune modification directe ni publication sans demande explicite.

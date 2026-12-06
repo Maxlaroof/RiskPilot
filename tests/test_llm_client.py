@@ -238,3 +238,41 @@ def test_additional_commentary_reference_cases(monkeypatch, commentary, rejected
             llm_client.generate_local_analysis(report)
     else:
         assert llm_client.generate_local_analysis(report) == result
+
+
+@pytest.mark.parametrize("origin,expected", [
+    (None, "http://127.0.0.1:11434/api/generate"),
+    ("https://riskpilot-llm.internal.example/", "https://riskpilot-llm.internal.example/api/generate"),
+    ("http://localhost:11434", "http://localhost:11434/api/generate"),
+    ("http://[::1]:11434", "http://[::1]:11434/api/generate"),
+])
+def test_ollama_request_uses_configured_origin(monkeypatch, origin, expected):
+    if origin is None:
+        monkeypatch.delenv("RISKPILOT_OLLAMA_URL", raising=False)
+    else:
+        monkeypatch.setenv("RISKPILOT_OLLAMA_URL", origin)
+
+    def fake_urlopen(request, timeout):
+        assert request.full_url == expected
+        return io.BytesIO(b'{"response":"Test","done":true,"done_reason":"stop"}')
+
+    monkeypatch.setattr(llm_client, "urlopen", fake_urlopen)
+    assert llm_client.generate_local_comment("Test") == "Test"
+
+
+@pytest.mark.parametrize("origin", [
+    "", "http://remote.example", "ftp://remote.example", "https://",
+    "https://user:password@remote.example", "https://remote.example/api/generate",
+    "https://remote.example?key=value", "https://remote.example/#section",
+    "https://remote.example:invalid", "https://remote.example:70000",
+    "https://remote.example:0", "https://bad host.example",
+])
+def test_invalid_origin_fails_before_network_call(monkeypatch, origin):
+    monkeypatch.setenv("RISKPILOT_OLLAMA_URL", origin)
+
+    def unexpected_request(*args, **kwargs):
+        pytest.fail("Invalid origin must not trigger a network request")
+
+    monkeypatch.setattr(llm_client, "urlopen", unexpected_request)
+    with pytest.raises(ValueError, match="RISKPILOT_OLLAMA_URL"):
+        llm_client.generate_local_comment("Test")

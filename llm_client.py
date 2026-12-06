@@ -1,4 +1,6 @@
 import json
+import os
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from reporting import (
@@ -7,8 +9,36 @@ from reporting import (
 )
 
 
+
+def _ollama_generate_url():
+    """Use a server-configured Ollama origin, never a browser-supplied URL."""
+    origin = os.getenv("RISKPILOT_OLLAMA_URL", "http://127.0.0.1:11434").strip()
+    try:
+        parsed = urlsplit(origin)
+        port = parsed.port
+        if (
+            not parsed.hostname
+            or parsed.scheme not in {"http", "https"}
+            or parsed.username is not None or parsed.password is not None
+            or parsed.path not in {"", "/"}
+            or parsed.query or parsed.fragment
+            or any(character.isspace() for character in origin)
+            or (port is not None and port < 1)
+            or (parsed.scheme == "http" and parsed.hostname not in {
+                "localhost", "127.0.0.1", "::1",
+            })
+        ):
+            raise ValueError
+    except ValueError as exc:
+        raise ValueError(
+            "RISKPILOT_OLLAMA_URL must be an HTTPS origin "
+            "(HTTP is allowed only for localhost), without credentials or a path."
+        ) from exc
+    return origin.rstrip("/") + "/api/generate"
+
+
 def generate_local_comment(prompt, *, format_schema=None):
-    """Return unvalidated LLM text from the local Ollama server."""
+    """Return unvalidated text from the configured Ollama server."""
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("Prompt must not be empty.")
 
@@ -22,7 +52,7 @@ def generate_local_comment(prompt, *, format_schema=None):
         payload["format"] = format_schema
 
     request = Request(
-        "http://127.0.0.1:11434/api/generate",
+        _ollama_generate_url(),
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"},
         method="POST",

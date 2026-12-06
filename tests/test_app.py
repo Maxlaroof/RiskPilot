@@ -12,6 +12,7 @@ from reporting import build_factual_summary
 
 def test_app_displays_portfolio_analysis(monkeypatch):
     monkeypatch.delenv("RISKPILOT_LOCAL_LLM", raising=False)
+    monkeypatch.delenv("RISKPILOT_LLM_ENABLED", raising=False)
     dates = pd.date_range("2025-01-06", periods=4)
 
     # Identical price paths make the expected portfolio result simple
@@ -244,6 +245,28 @@ def test_ai_review_reference_survives_generation_failure(
         assert len(app.error) == 1
         assert len(calls) == 1
         assert any(item.value == reference for item in app.text)
+        assert len(app.get("download_button")) == 2
+    finally:
+        st.cache_data.clear()
+
+
+@pytest.mark.parametrize("enabled,visible", [("1", True), ("0", False)])
+def test_server_feature_flag_overrides_legacy_flag(monkeypatch, enabled, visible):
+    prices = pd.DataFrame(
+        {ticker: [100.0, 110.0, 99.0, 105.0] for ticker in ("SPY", "QQQ", "IEF", "GLD")},
+        index=pd.date_range("2025-01-06", periods=4),
+    )
+    monkeypatch.setattr("market_data.load_prices", lambda tickers, period: prices[list(tickers)])
+    monkeypatch.setenv("RISKPILOT_LOCAL_LLM", "1")
+    monkeypatch.setenv("RISKPILOT_LLM_ENABLED", enabled)
+    st.cache_data.clear()
+    try:
+        app = AppTest.from_file(
+            str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=20,
+        ).run()
+        assert not app.exception
+        assert not app.error
+        assert any(item.key == "generate_ai_draft" for item in app.button) is visible
         assert len(app.get("download_button")) == 2
     finally:
         st.cache_data.clear()
