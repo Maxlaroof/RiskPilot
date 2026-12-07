@@ -557,6 +557,35 @@ inference smoke check under Apple Silicon emulation, not an Azure latency
 measurement, full-report test or financial-quality evaluation. The temporary
 test container was stopped; the image remains local and unpublished.
 
+### Publish the model image with GitHub Actions
+
+After this workflow is committed, open **Actions → Publish LLM image → Run
+workflow**, selecting `main`. It runs only on manual dispatch, not every push.
+The repository is currently private: this build consumes GitHub Actions
+minutes. Confirm remaining included minutes and the account spending settings
+before manual execution; Azure credits do not pay for GitHub Actions.
+It rebuilds the same image recipe on an amd64 GitHub runner, checks the packaged
+model and license, then calls the real generation pipeline on the repository's
+example report with Docker limited to 2 CPU / 4 GiB. Publication occurs
+only if the existing checks accept that generation. Failure stops publication;
+it does not bypass validation or deploy a different model automatically.
+
+The job uses the built-in `GITHUB_TOKEN` and `packages: write`, not a new secret.
+On success, the job summary contains the immutable image reference under
+`ghcr.io/maxlaroof/riskpilot-llm@sha256:...` for the later Azure what-if.
+This native-runner generation check is not a financial-quality certification
+or an Azure latency measurement. The previously tested local image remains
+available as `riskpilot-llm:preparation`; the workflow creates a separate image
+from the checked-out source and tags it with the workflow commit SHA.
+
+New GHCR packages default to private. Before anonymous Azure pulls, open the
+`riskpilot-llm` package settings and explicitly make this noncommercial prototype
+image public, then verify an unauthenticated pull by digest. Do not copy a
+personal GitHub token into Bicep or the website. Publication alone does not
+create cloud resources or enable AI on the website.
+
+Source: [GitHub Container registry documentation](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry).
+
 ### CPU inference backend — prepared, not deployed
 
 `infra/llm.bicep` adds a separate `riskpilot-llm` Container App in the existing

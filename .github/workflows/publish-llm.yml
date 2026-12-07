@@ -1,0 +1,67 @@
+name: Publish LLM image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: riskpilot-llm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IMAGE: ghcr.io/maxlaroof/riskpilot-llm
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Build Linux amd64 model image
+        run: docker build --platform linux/amd64 -t "$IMAGE:$GITHUB_SHA" deploy/llm
+
+      - name: Check packaged model and report generation
+        env:
+          RISKPILOT_OLLAMA_URL: http://127.0.0.1:11435
+        run: |
+          set -euo pipefail
+          docker run --rm -d --name riskpilot-llm-ci \
+            --cpus 2 --memory 4g -p 127.0.0.1:11435:11434 "$IMAGE:$GITHUB_SHA"
+          trap 'docker logs riskpilot-llm-ci; docker rm -f riskpilot-llm-ci' EXIT
+          curl --fail --silent --show-error \
+            --retry 30 --retry-delay 2 --retry-all-errors \
+            --connect-timeout 2 --max-time 3 \
+            http://127.0.0.1:11435/api/tags > "$RUNNER_TEMP/llm-tags.json"
+          jq -e 'any(.models[]; .name == "qwen2.5:3b")' "$RUNNER_TEMP/llm-tags.json"
+          docker exec riskpilot-llm-ci sh -c \
+            'test -s /opt/ollama/model-notices/LICENSE-Qwen.txt && test -s /opt/ollama/model-notices/Notice && cat /opt/ollama/model-notices/MANIFEST.sha256'
+          python3 - <<'PYTHON'
+          import json, os, time
+          from pathlib import Path
+          from llm_client import generate_local_analysis
+          report = json.loads(Path("examples/performance-report-2026-11-30.json").read_text())
+          started = time.monotonic()
+          result = generate_local_analysis(report)
+          elapsed = time.monotonic() - started
+          print("Real report generation passed existing numerical and targeted commentary checks.")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"Report generation: {elapsed:.2f} seconds on the CI runner (2 CPU / 4 GiB).\n\n")
+              summary.write("This checks the existing validation pipeline; financial meaning still requires review. This is not an Azure latency measurement.\n")
+          PYTHON
+
+      - name: Authenticate to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Publish SHA-tagged image
+        run: |
+          set -euo pipefail
+          docker push "$IMAGE:$GITHUB_SHA"
+          DIGEST=$(docker image inspect "$IMAGE:$GITHUB_SHA" --format '{{index .RepoDigests 0}}')
+          printf '\nImage to deploy: `%s`\n' "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
