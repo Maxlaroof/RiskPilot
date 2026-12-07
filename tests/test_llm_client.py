@@ -12,7 +12,7 @@ def test_local_comment_request(monkeypatch):
         assert request.full_url == "http://127.0.0.1:11434/api/generate"
         assert payload["prompt"] == "Test"
         assert payload["stream"] is False
-        assert timeout == 120
+        assert timeout == 240
         return io.BytesIO(
             b'{"response":" Bonjour ","done":true,"done_reason":"stop"}'
         )

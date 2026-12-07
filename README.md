@@ -442,6 +442,9 @@ values and unsupported digits are rejected. This check compares sets of
 percentage values, so it does not prove that each value is attached to the
 correct label, nor does it check repeated-value counts or financial meaning.
 The response token allowance is 1024 to accommodate the metrics and paragraph.
+The HTTP socket timeout is 240 seconds. The first CPU report test in GitHub
+Actions timed out after 120 seconds while generation was progressing; a
+complete report under the revised timeout still needs to pass the real test.
 
 Manual local check on 2026-11-30: the revised task produced a paragraph with
 performance and risk percentages rather than only a generic warning.

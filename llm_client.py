@@ -59,7 +59,7 @@ def generate_local_comment(prompt, *, format_schema=None):
     )
 
     try:
-        with urlopen(request, timeout=120) as response:
+        with urlopen(request, timeout=240) as response:
             result = json.loads(response.read().decode("utf-8"))
     except (OSError, ValueError) as exc:
         raise RuntimeError("Ollama unavailable or invalid response.") from exc
