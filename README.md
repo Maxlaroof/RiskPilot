@@ -512,6 +512,51 @@ The frozen V1 is tag `v1.0.0`, commit `b4c07ee`. V2 priorities requested on
 visual redesign. The first preparation patch makes the Ollama connection
 configurable; it does not deploy an inference service or enable AI on Azure.
 
+### Build the inference image locally
+
+`deploy/llm/Dockerfile` packages Ollama 0.40.21, pinned by image digest,
+and downloads `qwen2.5:3b` at build time. The weights live under
+`/opt/ollama/models`, not a runtime download. A model manifest checksum,
+model listing, license and required notice are stored under
+`/opt/ollama/model-notices`. The model tag is resolved during the first build;
+use the final image digest for deployment to preserve that exact result.
+This image is for the noncommercial prototype under the model's Qwen Research
+license. It does not contain project credentials or portfolio data.
+
+From the RiskPilot root with Docker Desktop running:
+
+```bash
+docker build --platform linux/amd64 -t riskpilot-llm:local deploy/llm
+docker image inspect riskpilot-llm:local --format '{{.Os}}/{{.Architecture}}'
+```
+
+The first build downloads several GB. The narrow `deploy/llm` context excludes
+application files, local secrets and notebooks. On Apple Silicon the amd64
+server runs under emulation; local timing is not an Azure performance forecast.
+No inference API is exposed during the build. The temporary server is stopped
+on success or failure; model licensing files are retained in the image.
+
+To test the candidate locally with Azure's planned resource limits, in a
+separate terminal (11435 avoids the native Ollama server on 11434):
+
+```bash
+docker run --rm --platform linux/amd64 --name riskpilot-llm --cpus 2 --memory 4g -p 127.0.0.1:11435:11434 riskpilot-llm:local
+```
+
+Inspect `http://127.0.0.1:11435/api/tags` for the packaged model; press Ctrl+C
+in the container terminal to stop it. A model listing is not a generation
+test. Registry publication, inference timing under resource limits, an Azure
+what-if and actual site-to-model generation remain separate acceptance checks.
+Never expose the raw unauthenticated Ollama port publicly.
+
+Local image verification on 2026-12-07: the preparation image built as
+`linux/amd64`, size 5,360,652,698 bytes. With Docker capped at 2 CPU / 4 GiB,
+the packaged model generated "Bonjour" in 21.84 seconds (including loading).
+License, notice and manifest fingerprint files were present. This is a short
+inference smoke check under Apple Silicon emulation, not an Azure latency
+measurement, full-report test or financial-quality evaluation. The temporary
+test container was stopped; the image remains local and unpublished.
+
 ### CPU inference backend — prepared, not deployed
 
 `infra/llm.bicep` adds a separate `riskpilot-llm` Container App in the existing
