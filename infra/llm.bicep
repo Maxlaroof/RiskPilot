@@ -4,9 +4,15 @@ param location string = 'germanywestcentral'
 param environmentName string = 'riskpilot-env'
 param llmAppName string = 'riskpilot-llm'
 
-@description('Image Ollama linux/amd64 avec qwen2.5:3b déjà téléchargé, figée par digest ou SHA.')
+@description('Image linux/amd64 avec modèle et passerelle authentifiée, figée par digest ou SHA.')
 @minLength(1)
 param image string
+
+@secure()
+@minLength(64)
+@maxLength(64)
+@description('Clé aléatoire hexadécimale minuscule ; ne pas utiliser avec une ancienne image sans passerelle.')
+param apiKey string
 
 resource environment 'Microsoft.App/managedEnvironments@2025-07-01' existing = {
   name: environmentName
@@ -19,9 +25,15 @@ resource llm 'Microsoft.App/containerApps@2025-07-01' = {
     environmentId: environment.id
     workloadProfileName: 'Consumption'
     configuration: {
+      secrets: [
+        {
+          name: 'llm-api-key'
+          value: apiKey
+        }
+      ]
       activeRevisionsMode: 'Single'
       ingress: {
-        external: false
+        external: true
         targetPort: 11434
         transport: 'http'
         allowInsecure: false
@@ -38,8 +50,8 @@ resource llm 'Microsoft.App/containerApps@2025-07-01' = {
           }
           env: [
             {
-              name: 'OLLAMA_HOST'
-              value: '0.0.0.0:11434'
+              name: 'RISKPILOT_LLM_API_KEY'
+              secretRef: 'llm-api-key'
             }
             {
               name: 'OLLAMA_NUM_PARALLEL'
@@ -70,7 +82,7 @@ resource llm 'Microsoft.App/containerApps@2025-07-01' = {
             {
               type: 'Readiness'
               httpGet: {
-                path: '/api/tags'
+                path: '/healthz'
                 port: 11434
               }
               periodSeconds: 10

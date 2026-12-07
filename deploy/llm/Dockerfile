@@ -9,7 +9,13 @@ ENV OLLAMA_MODELS=/opt/ollama/models \
 COPY bake-model.sh /usr/local/bin/riskpilot-bake-model.sh
 RUN sh /usr/local/bin/riskpilot-bake-model.sh
 
-ENV OLLAMA_HOST=0.0.0.0:11434
+# Install after baking the model so existing model layers can be reused.
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends nginx-light gettext-base \
+    && rm -rf /var/lib/apt/lists/*
+COPY nginx.conf.template /etc/nginx/riskpilot.conf.template
+COPY start-server.sh /usr/local/bin/riskpilot-start-server.sh
+
 EXPOSE 11434
-ENTRYPOINT ["/bin/ollama"]
-CMD ["serve"]
+ENTRYPOINT ["/bin/sh", "/usr/local/bin/riskpilot-start-server.sh"]
+CMD []

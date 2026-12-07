@@ -51,10 +51,17 @@ def generate_local_comment(prompt, *, format_schema=None):
     if format_schema is not None:
         payload["format"] = format_schema
 
+    headers = {"Content-Type": "application/json"}
+    api_key = os.getenv("RISKPILOT_OLLAMA_API_KEY", "").strip()
+    if api_key:
+        if len(api_key) != 64 or any(c not in "0123456789abcdef" for c in api_key):
+            raise ValueError("Invalid server-side Ollama API key configuration.")
+        headers["Authorization"] = "Bearer " + api_key
+
     request = Request(
         _ollama_generate_url(),
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers=headers,
         method="POST",
     )
 

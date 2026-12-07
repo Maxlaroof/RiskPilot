@@ -512,8 +512,13 @@ case misinterpreted drawdown. The local AI task now uses the factual summary as 
 
 The frozen V1 is tag `v1.0.0`, commit `b4c07ee`. V2 priorities requested on
 2026-12-04 are a real site-accessible LLM, clearer holding selection and a
-visual redesign. The first preparation patch makes the Ollama connection
-configurable; it does not deploy an inference service or enable AI on Azure.
+visual redesign. On 2026-12-07, image publication and real full-report generation
+passed in GitHub Actions run 47917712639. Azure provisioning succeeded, but
+site-to-model calls returned HTTP 404. The environment is confirmed **Express**
+by the 2026-07-01 management API; it does not provide built-in service discovery.
+The correction uses the generated public HTTPS URL with a secret-protected
+gateway. It is prepared and locally tested, not yet deployed or verified from
+the website. See [Express capabilities](https://learn.microsoft.com/en-us/azure/container-apps/express-overview).
 
 ### Build the inference image locally
 
@@ -543,14 +548,21 @@ To test the candidate locally with Azure's planned resource limits, in a
 separate terminal (11435 avoids the native Ollama server on 11434):
 
 ```bash
-docker run --rm --platform linux/amd64 --name riskpilot-llm --cpus 2 --memory 4g -p 127.0.0.1:11435:11434 riskpilot-llm:local
+export RISKPILOT_LLM_API_KEY=$(openssl rand -hex 32)
+docker run --rm --platform linux/amd64 --name riskpilot-llm --cpus 2 --memory 4g --env RISKPILOT_LLM_API_KEY -p 127.0.0.1:11435:11434 riskpilot-llm:local
 ```
 
-Inspect `http://127.0.0.1:11435/api/tags` for the packaged model; press Ctrl+C
-in the container terminal to stop it. A model listing is not a generation
-test. Registry publication, inference timing under resource limits, an Azure
-what-if and actual site-to-model generation remain separate acceptance checks.
-Never expose the raw unauthenticated Ollama port publicly.
+The gateway requires that runtime key (64 lowercase hexadecimal characters);
+it refuses to start without it. `/healthz` exposes only a basic health response.
+`GET /api/tags` and `POST /api/generate` require `Authorization: Bearer <key>`.
+All other paths, including model administration, are blocked. Generation is
+limited to one concurrent request per replica and request bodies to 128 KiB.
+Ollama itself listens only on loopback port 11435 inside the container.
+Use `RISKPILOT_OLLAMA_API_KEY` on the Python client with the same secret value.
+Do not commit, print or paste the key into chat; use Azure secret references.
+Press Ctrl+C in the container terminal to stop it. The public website can
+still initiate inference; these backend controls are not a per-user quota or
+an account spending cap. Never expose the old unauthenticated image publicly.
 
 Local image verification on 2026-12-07: the preparation image built as
 `linux/amd64`, size 5,360,652,698 bytes. With Docker capped at 2 CPU / 4 GiB,
@@ -558,7 +570,7 @@ the packaged model generated "Bonjour" in 21.84 seconds (including loading).
 License, notice and manifest fingerprint files were present. This is a short
 inference smoke check under Apple Silicon emulation, not an Azure latency
 measurement, full-report test or financial-quality evaluation. The temporary
-test container was stopped; the image remains local and unpublished.
+test container was stopped. This was the initial image, before the gateway correction.
 
 ### Publish the model image with GitHub Actions
 
@@ -568,7 +580,8 @@ The repository is currently private: this build consumes GitHub Actions
 minutes. Confirm remaining included minutes and the account spending settings
 before manual execution; Azure credits do not pay for GitHub Actions.
 It rebuilds the same image recipe on an amd64 GitHub runner, checks the packaged
-model and license, then calls the real generation pipeline on the repository's
+model and license, tests missing-key rejection and blocked administration paths,
+then calls the authenticated real generation pipeline on the repository's
 example report with Docker limited to 2 CPU / 4 GiB. Publication occurs
 only if the existing checks accept that generation. Failure stops publication;
 it does not bypass validation or deploy a different model automatically.
@@ -589,27 +602,29 @@ create cloud resources or enable AI on the website.
 
 Source: [GitHub Container registry documentation](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry).
 
-### CPU inference backend — prepared, not deployed
+### CPU inference backend — Express connection correction
 
-`infra/llm.bicep` adds a separate `riskpilot-llm` Container App in the existing
-`riskpilot-env`; it does not change `riskpilot-app` or create an environment,
-storage account, GPU, role assignment or paid logging workspace.
-The candidate size is **2 vCPU / 4 GiB**, Consumption, **0–1 replica**,
-with an HTTP scale-down cooldown of 60 seconds. Its ingress is internal,
-HTTPS-only externally to the container; the container itself listens on 11434.
-Do not add an environment HTTP route exposing this app to the public internet.
-Ollama is configured for one parallel request and one loaded model, a context
-of 4096 tokens and unloading after generation. The probes check the server,
-not model quality, model presence or inference latency.
+`infra/llm.bicep` manages the separate `riskpilot-llm` app in `riskpilot-env`.
+The original internal deployment succeeded but did not serve the site in the
+Express environment. The revised template uses HTTPS external ingress to the
+**authenticated gateway**, never to raw Ollama. It retains **2 vCPU / 4 GiB**
+and **0–1 replica**. No new environment, storage, role or logging workspace is
+added. Express controls actual request-driven scaling; do not infer a warm
+instance or a measured cooldown from the template alone.
 
-The required `image` parameter must identify a Linux amd64 image containing
-Ollama and the existing `qwen2.5:3b` model already downloaded. That image is
-not supplied by this patch. Creating and testing it is the next step; do not
-substitute the bare Ollama image, which does not include that model.
-Keep the website AI flag off until inference is measured from the environment.
-Only after that check will the generated `ollamaOrigin` configure the website.
-The local compilation check passed using Bicep 0.49.2; the normal CI now compiles
-this third template as well. Compilation does not prove Azure capacity.
+Deploy only the new gateway image with the required secure `apiKey` parameter,
+a fresh `openssl rand -hex 32` value supplied securely. The template stores it
+as an Azure Container App secret and injects `RISKPILOT_LLM_API_KEY` via a
+secret reference. Configure the **same key** as a secret on `riskpilot-app`,
+referenced by `RISKPILOT_OLLAMA_API_KEY`; use `ollamaOrigin` for its HTTPS URL.
+Never change ingress on the old raw image to public. Verify the new image's
+401 response without a key before enabling AI on the website. Do not copy any
+key into source control, screenshots or chat. Rotate both apps together if a
+key is disclosed. The local native Ollama workflow needs no key by default.
+
+Readiness probes use `/healthz`. They do not prove model presence, real
+inference latency or financial quality. Full-report generation from the public
+site, including scale-from-zero behavior, is still an acceptance requirement.
 
 **Budget estimate, retrieved 2026-12-06:** the official Retail Prices API
 (`2023-01-01-preview`, EUR, Germany West Central) returned active rates of
@@ -620,8 +635,9 @@ tax and any other metered charges. Startup, loading and scale-down delay can
 extend billable time; this is not a per-answer quote or a spending cap.
 The free grant is shared with the existing site, and other resources continue
 to consume credit. The account showed EUR 89.71 remaining and spending limit
-`On`; credit expiration has not been established. No new resource has been
-created. Performance, resource availability and actual usage remain unverified.
+`On`; credit expiration has not been established. The initial LLM app has been
+created; the gateway revision is not yet deployed. Azure inference performance
+and actual usage remain unverified.
 
 Sources: [Retail Prices API](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices),
 [Container Apps pricing](https://azure.microsoft.com/en-us/pricing/details/container-apps/),
@@ -636,14 +652,15 @@ weights for this noncommercial prototype; reassess licensing for commercial use.
 | --- | --- |
 | `RISKPILOT_LLM_ENABLED` | `1` enables the AI panel; `0` disables it. Overrides the legacy flag when set. |
 | `RISKPILOT_OLLAMA_URL` | Ollama server origin, default `http://127.0.0.1:11434`; `/api/generate` is appended by the client. |
+| `RISKPILOT_OLLAMA_API_KEY` | Optional server-side Bearer key, required for the gateway; inject through an Azure secret reference. |
 | `RISKPILOT_LOCAL_LLM` | Legacy panel flag, still supported when the new flag is absent. |
 
 Remote origins require HTTPS and cannot include credentials, a path, query
 or fragment. HTTP is accepted only for localhost/loopback. Set the origin in
 server configuration, not in a portfolio input. The chosen server must expose
 the Ollama generate API with the existing model available; this is not a
-universal provider adapter. The prompt, metric validation and timeouts are
-unchanged. The UI now uses deployment-neutral generation labels while retaining
+universal provider adapter. Prompt and financial validation are unchanged;
+the socket timeout is 240 seconds. The UI now uses deployment-neutral generation labels while retaining
 the financial-meaning warning. Existing Bicep defaults do not enable AI.
 
 Local check, from the project directory with Ollama running:
@@ -661,9 +678,9 @@ using the developer's Mac, with the factual summary still available on failure.
 Before provisioning inference, confirm remaining student credits and spending
 limit, regional quotas, model memory needs and measured response time. Ollama
 supports [CPU-only Docker inference](https://github.com/ollama/ollama/blob/main/docs/docker.mdx).
-An internal Container App is a candidate backend; review its
-[ingress configuration](https://learn.microsoft.com/en-us/azure/container-apps/ingress-overview)
-before exposing it. Neither this patch nor its tests create cloud resources.
+For this confirmed Express environment, use the protected HTTPS gateway
+described above; standard internal service discovery is unavailable. Preparing
+or testing these files does not itself update cloud resources.
 Student credit balance is available through the
 [Microsoft-documented Sponsorships portal](https://learn.microsoft.com/en-us/azure/cost-management-billing/manage/azurestudents-subscription-disabled).
 

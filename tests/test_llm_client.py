@@ -276,3 +276,33 @@ def test_invalid_origin_fails_before_network_call(monkeypatch, origin):
     monkeypatch.setattr(llm_client, "urlopen", unexpected_request)
     with pytest.raises(ValueError, match="RISKPILOT_OLLAMA_URL"):
         llm_client.generate_local_comment("Test")
+
+
+@pytest.mark.parametrize("api_key", [None, "a" * 64])
+def test_ollama_server_auth_header(monkeypatch, api_key):
+    monkeypatch.setenv("RISKPILOT_OLLAMA_URL", "https://llm.example.com")
+    if api_key is None:
+        monkeypatch.delenv("RISKPILOT_OLLAMA_API_KEY", raising=False)
+    else:
+        monkeypatch.setenv("RISKPILOT_OLLAMA_API_KEY", api_key)
+
+    def fake_urlopen(request, timeout):
+        expected = None if api_key is None else "Bearer " + api_key
+        assert request.get_header("Authorization") == expected
+        assert api_key is None or api_key.encode() not in request.data
+        assert request.full_url == "https://llm.example.com/api/generate"
+        return io.BytesIO(b'{"response":"Bonjour","done":true,"done_reason":"stop"}')
+
+    monkeypatch.setattr(llm_client, "urlopen", fake_urlopen)
+    assert llm_client.generate_local_comment("Test") == "Bonjour"
+
+
+@pytest.mark.parametrize("api_key", ["short", "A" * 64, "a" * 63 + "\nX: bad"])
+def test_ollama_rejects_bad_secret_before_network(monkeypatch, api_key):
+    monkeypatch.setenv("RISKPILOT_OLLAMA_API_KEY", api_key)
+    def unexpected_request(*args, **kwargs):
+        pytest.fail("Invalid secret must be rejected before networking.")
+    monkeypatch.setattr(llm_client, "urlopen", unexpected_request)
+    with pytest.raises(ValueError, match="configuration") as error:
+        llm_client.generate_local_comment("Test")
+    assert api_key not in str(error.value)
