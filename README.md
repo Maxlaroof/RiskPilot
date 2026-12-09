@@ -9,12 +9,65 @@ RiskPilot explores the full engineering workflow behind a financial
 analytics application: market data retrieval, portfolio calculations,
 automated testing, containerization and cloud deployment.
 
-RiskPilot provides quantitative analytics and an experimental local
-LLM workflow using Ollama (qwen2.5:3b).
-Python generates the factual summary. LLM metrics are checked by name
-against calculated values before commentary is displayed.
-These checks do not validate the financial meaning of the commentary.
-The Azure demo keeps the experimental LLM feature disabled.
+RiskPilot provides quantitative analytics and real Ollama (qwen2.5:3b)
+inference from the Azure website, independently of the developer's Mac.
+The site calls a CPU inference service over HTTPS with a server-side secret.
+Python generates the factual summary; named LLM metrics and reported numbers
+are checked before the commentary is displayed. These checks do not provide
+exhaustive validation of its financial meaning.
+
+## Version 2 — verified prototype scope
+
+The three requested V2 features were accepted on **2026-12-09**:
+
+| Feature | Observed result |
+| --- | --- |
+| Real cloud LLM | Full AI paragraphs generated from the Azure site without the Mac; HTTPS gateway requires a server-side key. |
+| Portfolio instrument selection | Name/ticker search for stocks and ETFs; adding and removing holdings confirmed on Azure, with weights preserved. |
+| Dashboard design | Navy/teal theme, four tabs, sidebar settings, metric cards and allocation/performance/risk charts; user approved the deployed design. |
+
+Verification baseline: application commit
+`54b9bd49af2a046223ac1b6d711d44dfbfd385ea`, **192 local automated tests passed**,
+and [CI/deployment run 48386929102](https://github.com/Maxlaroof/RiskPilot/actions/runs/48386929102)
+succeeded. On 2026-12-09, the site and gateway health checks returned HTTP 200;
+model listing without a key returned 401 and the administration path returned
+404. These checks do not prove general availability or comprehensive security.
+
+Final user walkthrough: the redesigned site generated another AI summary and
+both JSON/TXT downloads were opened. The downloaded JSON parsed successfully;
+its content exactly matched the JSON embedded in the TXT, and the complete TXT
+matched `build_analysis_prompt(report)`. This sample contains **501 returns**,
+2024-12-10 to 2026-12-09, default weights and 95% confidence. Displayed AI values
+match its rounded metrics: cumulative return **22.79%**, annualized return
+**10.88%**, volatility **14.27%**, drawdown **-12.90%**, historical/parametric/Monte
+Carlo VaR **1.32% / 1.43% / 1.45%**, and historical ES **2.02%**. The paragraph
+distinguishes the VaR threshold from the ES tail mean; this is one accepted
+example, not a financial-quality certification. The downloads remain local;
+the older examples below document V1 and are intentionally retained.
+
+### V2 walkthrough
+
+1. **Overview**: inspect performance cards, history dates and charts; adjust
+   price history/confidence in the sidebar.
+2. **Portfolio**: search a stock/ETF and verify its exchange; add it at 0%,
+   edit weights to total 100%, then remove it as needed.
+3. **Risk & scenarios**: view daily VaR/ES, expand correlations/backtesting,
+   and enter hypothetical shocks in the stress table.
+4. **Reports & AI**: compare the factual summary with a generated AI paragraph
+   and download the JSON report and TXT analysis request.
+
+The requested V2 prototype scope is complete. Closure documentation is prepared
+for commit; the `v2.0.0` tag is not assumed to exist until explicitly created and
+verified after publication. V1 remains frozen at `v1.0.0`. Future features and
+corrections will be scoped separately.
+
+Remaining limitations: historical-data/provider dependence; no currency
+conversion, transaction costs or derivative/bond pricing; no persistent
+portfolio accounts; no measured latency/reliability benchmark or exhaustive
+AI semantic validation. The gateway protects the backend but the public site
+has no per-user inference quota. Availability still depends on student credits;
+current balance and expiration were not rechecked for this closure. The model's
+Qwen Research license limits this prototype to its permitted noncommercial use.
 
 ## Version 1 — presentable prototype
 
@@ -32,9 +85,8 @@ Future corrections and features will be scoped separately on request.
 - Azure Streamlit health endpoint returned `ok`, **HTTP 200**, on 2026-11-30.
 - Manual dashboard, exports and clean infrastructure recreation checks are
   recorded below. A health check alone does not validate all calculations.
-- The release tag `v1.0.0` is reserved for the final presentation commit,
-  after its publication checks pass; no application code changes are included
-  in this presentation package.
+- The release tag `v1.0.0` records the V1 presentation commit `b4c07ee`;
+  the implementation record below describes subsequent V2 work.
 
 ### Presentation material
 
@@ -163,7 +215,7 @@ technical demonstration; systematic AI evaluation remains an open work item.
 - Hypothetical stress scenarios with per-asset contributions.
 - Structured JSON report and downloadable analysis prompt.
 - Factual summary generated using fixed definitions.
-- Optional local AI commentary with structured metric validation.
+- Optional AI commentary with structured metric validation, using local Ollama or the protected Azure inference service.
 
 ## Architecture
 
@@ -510,7 +562,7 @@ limitations text, consistent with the existing prompt. A separate descriptive
 prompt trial was not adopted: two outputs were rejected, and an accepted zero
 case misinterpreted drawdown. The local AI task now uses the factual summary as its reformulation source.
 
-## Version 2 — in progress
+## Version 2 — implementation record
 
 The frozen V1 is tag `v1.0.0`, commit `b4c07ee`. V2 priorities requested on
 2026-12-04 are a real site-accessible LLM, clearer holding selection and a
