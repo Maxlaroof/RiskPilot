@@ -14,6 +14,8 @@ RUN useradd --create-home --uid 10001 appuser
 
 COPY app.py market_data.py portfolio.py risk.py performance.py backtesting.py stress.py reporting.py llm_client.py ./
 
+COPY .streamlit/config.toml ./.streamlit/config.toml
+
 USER appuser
 
 EXPOSE 8501

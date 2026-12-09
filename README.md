@@ -539,7 +539,8 @@ normal website CI deployment is needed, followed by another site generation.
 On 2026-12-09, the user supplied a new site paragraph with distinct VaR
 threshold and ES tail-mean definitions, without the observed collective error.
 This confirms that example after the targeted correction, not universal accuracy.
-The next lot prepares stock/ETF search and selection; visual redesign remains pending.
+Stock/ETF search and add/remove were subsequently confirmed by the user on
+Azure on 2026-12-09 (commit `0c2ea30`). The next lot prepares the dashboard design.
 
 ### Stock and ETF selection — prepared 2026-12-09
 
@@ -573,8 +574,35 @@ does not convert currencies. No financial formula or AI behavior is changed.
 Validation: 192 automated tests pass in a copy, including add/remove with edited
 weights, duplicate prevention, empty-portfolio recovery and search failures.
 One live local query for `Apple` returned stock matches including `AAPL`, with
-name and exchange; Azure search and the complete interaction remain to be
-confirmed after the regular website CI deployment. No LLM image rebuild is needed.
+name and exchange; Azure search and add/remove were subsequently confirmed by the user on
+2026-12-09 after the regular website CI deployment. No LLM image rebuild is needed.
+
+### Dashboard design — prepared 2026-12-09
+
+A native Streamlit navy/teal theme and four tabs replace the long single-page
+layout. **Overview** opens on four performance cards, the shared return-date
+range, and separate performance/drawdown charts. **Portfolio** contains the
+existing search, editor and removal controls, concentration cards and a
+horizontal allocation chart. **Risk & scenarios** groups daily risk cards,
+expandable correlations/backtesting and the existing stress scenario.
+**Reports & AI** contains the factual summary, exports and the AI commentary
+in a full-width panel with the Python reference in an expander.
+History and confidence controls are in the sidebar. Data tables remain
+available in expandable sections. The UI remains English in this lot.
+
+The theme is configured in `.streamlit/config.toml`, explicitly copied by the
+website Dockerfile. It uses native [Streamlit theming](https://docs.streamlit.io/develop/concepts/configuration/theming)
+and layout components, without CSS selectors, new dependencies or external
+fonts/assets. Tabs and expanders organize rendering; they do not prevent
+Streamlit from evaluating their contents. AI generation still requires the
+existing explicit button click. No new cloud resources or LLM image changes.
+
+Validation: 192 automated tests pass; analytical function calls/arguments
+match the previous app. Local browser review with simulated prices confirms
+the overview, portfolio, risk and report sections, with no production inference
+invoked. Theme loading was observed in the local preview. The normal CI Docker
+build/deployment and a user review of all four tabs on Azure remain required;
+mobile rendering has not been specifically measured.
 
 ### Build the inference image locally
 
