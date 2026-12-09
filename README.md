@@ -1,7 +1,58 @@
-# RiskPilot
+# RiskPilot — Portfolio Analytics & Cloud LLM
 
-A portfolio risk analytics application built with Python and Streamlit,
-containerized with Docker and deployed on Azure Container Apps.
+[![Tests and deployment](https://github.com/Maxlaroof/RiskPilot/actions/workflows/tests.yml/badge.svg)](https://github.com/Maxlaroof/RiskPilot/actions/workflows/tests.yml)
+
+Analyze stock, ETF and cryptocurrency portfolios with Python and Streamlit.
+Explore historical performance, VaR/ES, backtesting and stress scenarios,
+then generate an AI explanation with Ollama hosted on Azure Container Apps.
+
+[Live demo](https://riskpilot-app.bravewave-db582682.germanywestcentral.azurecontainerapps.io/) ·
+[Run locally](#run-locally) · [Run tests](#run-tests) ·
+[Financial assumptions](#financial-assumptions-and-limitations)
+
+## Current capabilities
+
+- **Portfolio builder:** name/ticker search for stocks, ETFs and crypto;
+  controlled add/remove, editable weights and duplicate rejection.
+- **Risk analytics:** historical/parametric/Monte Carlo VaR, historical ES,
+  drawdown, concentration, correlations, rolling backtesting and stress tests.
+- **Explicit calendars:** 365 consecutive daily observations for crypto-only
+  portfolios; 252 shared-price observations for stock/ETF/mixed portfolios.
+  Align prices before calculating returns to preserve weekend crypto moves.
+- **Real cloud inference:** qwen2.5:3b runs independently of the Mac; an HTTPS
+  gateway authenticates the website and blocks model administration routes.
+- **Dashboard and exports:** four themed tabs, performance cards/charts,
+  factual summary, AI commentary and downloadable JSON/TXT reports.
+- **Engineering:** Docker, Bicep, GitHub Actions CI/CD and Azure OIDC deployment;
+  **210 automated tests** passed at the current verified checkpoint.
+
+Verified code checkpoint: `62f1bd2b5a2533cdf1b87b09c9b7f040e08897e3`;
+[tests and deployment succeeded](https://github.com/Maxlaroof/RiskPilot/actions/runs/48396997381).
+The user confirmed crypto support and then duplicate prevention on Azure.
+`v2.0.0` freezes the earlier V2 release; current `main` includes the subsequent
+crypto and duplicate-fix extensions. The implementation record below preserves
+historical checkpoints and their limitations.
+
+This is a noncommercial engineering prototype. Historical estimates are not
+forecasts; financial meaning of AI text still requires review. Prices must use
+a common quotation currency, since currency conversion is not implemented.
+Portfolio accounts/wallet synchronization, derivative/bond pricing and fees are
+outside the implemented scope. The student-credit demo may be unavailable or
+slow to start; no general availability or latency target has been established.
+
+### CV description — French
+
+> **RiskPilot — Python, Streamlit, Ollama, Docker, Azure, GitHub Actions.**
+> Développement d’une application d’analyse de portefeuilles actions, ETF et
+> cryptomonnaies : performance, VaR/ES, backtesting, scénarios de stress et
+> rapports exportables. Intégration d’un LLM hébergé sur Azure, déploiement
+> automatisé par CI/CD et 210 tests automatisés.
+
+Use a public repository link on a CV only after its visibility has actually
+been changed and anonymous access verified. This checkpoint does not change
+repository visibility or add a project license. Third-party data and model
+terms remain separate; the packaged Qwen model carries the Qwen Research
+license documented below.
 
 ## Overview
 
@@ -56,10 +107,11 @@ the older examples below document V1 and are intentionally retained.
 4. **Reports & AI**: compare the factual summary with a generated AI paragraph
    and download the JSON report and TXT analysis request.
 
-The requested V2 prototype scope is complete. Closure documentation is prepared
-for commit; the `v2.0.0` tag is not assumed to exist until explicitly created and
-verified after publication. V1 remains frozen at `v1.0.0`. Future features and
-corrections will be scoped separately.
+The requested V2 prototype scope is complete. The annotated `v2.0.0` tag was
+published and verified on commit `f44328894033afa00b5a43abb31c758e07a6ce24`;
+[its CI/deployment succeeded](https://github.com/Maxlaroof/RiskPilot/actions/runs/48390527745).
+V1 remains frozen at `v1.0.0`. Current `main` contains the later crypto and
+UI corrections described in the implementation record.
 
 Remaining limitations: historical-data/provider dependence; no currency
 conversion, transaction costs or derivative/bond pricing; no persistent
@@ -306,11 +358,13 @@ and LLM responses.
 - Weight concentration uses HHI = sum of squared decimal allocation weights;
   effective holdings = 1 / HHI. These measures do not account for correlations
   or overlapping fund holdings ([MSCI IndexMetrics](https://www.msci.com/documents/10199/402635a5-fd5d-498e-985a-1bec8ff8d8b1)).
-- The return calculation assumes daily rebalancing to the selected weights.
+- Returns assume rebalancing to the selected weights at each shared observation date.
 - Transaction costs, taxes and slippage are excluded.
 - Annualization uses the explicitly selected calendar: 252 shared observations
   for stocks/ETFs/mixed portfolios, or 365 consecutive daily observations for crypto-only portfolios.
-- Risk estimates use a one-trading-day horizon.
+- Risk estimates use one calendar day in crypto-only mode, or one shared-price
+  observation interval of variable duration in stock/ETF/mixed mode. They are
+  not interchangeable one-calendar-day estimates.
 - Parametric and Monte Carlo estimates rely on distribution assumptions.
 - Historical estimates depend on the selected sample and may miss future extremes.
 - Market data availability and quality depend on the external provider.
@@ -563,7 +617,7 @@ limitations text, consistent with the existing prompt. A separate descriptive
 prompt trial was not adopted: two outputs were rejected, and an accepted zero
 case misinterpreted drawdown. The local AI task now uses the factual summary as its reformulation source.
 
-## Crypto extension — prepared after v2.0.0
+## Crypto extension — verified on Azure after v2.0.0
 
 The frozen `v2.0.0` release remains unchanged. This extension adds Yahoo Finance
 `CRYPTOCURRENCY` search results alongside stocks and ETFs, with examples such
@@ -616,7 +670,8 @@ calendar-specific annualization/backtest windows, exports and LLM prompt
 horizons. Real local Yahoo checks found Bitcoin crypto matches and downloaded
 31 daily price rows for BTC/ETH (30 returns at 365), and SPY/BTC (21 common
 returns at 252). These are provider connectivity checks, not investment
-recommendations or financial validation. Azure acceptance remains pending.
+recommendations or financial validation. The user subsequently confirmed the
+extension works on Azure; later duplicate-fix tests bring the current count to 210.
 
 After deployment, verify an all-crypto portfolio with the 365-day option, then
 a stock/crypto mix with the 252-observation option; inspect exported assumptions
@@ -630,7 +685,7 @@ Sources: [yfinance search](https://ranaroussi.github.io/yfinance/reference/api/y
 [yfinance download](https://ranaroussi.github.io/yfinance/reference/yfinance.functions.html),
 [crypto/stock trading calendars](https://help.coinbase.com/en-gb/trading-and-funding/trading-hours-market-closures).
 
-## Duplicate-add correction — prepared after crypto support
+## Duplicate-add correction — verified on Azure
 
 The user reported that adding an existing holding could leave an empty row
 and require a full refresh. Search additions already had a duplicate guard,
@@ -650,8 +705,8 @@ rebalancing or change to financial calculations is introduced.
 Validation: **210 tests pass**, including repeated search/manual duplicates,
 case/whitespace variants, blank input, preserved edited weights and a successful
 addition in the same session after rejection. Exports remain available during
-the duplicate error. Deployment and the user's repeat-add check on Azure
-remain pending; no browser refresh should be necessary to recover from rejection.
+the duplicate error. The user subsequently confirmed duplicate prevention on Azure after commit
+`62f1bd2`. No browser refresh is required to recover from the rejected addition.
 
 ## Version 2 — implementation record
 
