@@ -444,14 +444,15 @@ correct label, nor does it check repeated-value counts or financial meaning.
 The response token allowance is 1024 to accommodate the metrics and paragraph.
 The HTTP socket timeout is 240 seconds. The first CPU report test in GitHub
 Actions timed out after 120 seconds while generation was progressing; a
-complete report under the revised timeout still needs to pass the real test.
+the revised timeout subsequently passed real full-report generation in CI.
 
 Manual local check on 2026-11-30: the revised task produced a paragraph with
 performance and risk percentages rather than only a generic warning.
 However, the accepted output collectively described VaR and ES as loss
 thresholds. That wording is incorrect for ES, which is a tail mean loss.
-This observed failure is not caught by the current checks. The feature
-therefore remains an experimental writing aid requiring human review;
+The targeted check now rejects this observed collective-threshold wording
+and selected explicit ES-as-threshold statements; it is not an exhaustive
+semantic check. The feature remains a writing aid requiring human review;
 its numerical acceptance must not be presented as semantic approval.
 The user confirmed 98 targeted client/reporting/application tests passing.
 
@@ -517,8 +518,24 @@ passed in GitHub Actions run 47917712639. Azure provisioning succeeded, but
 site-to-model calls returned HTTP 404. The environment is confirmed **Express**
 by the 2026-07-01 management API; it does not provide built-in service discovery.
 The correction uses the generated public HTTPS URL with a secret-protected
-gateway. It is prepared and locally tested, not yet deployed or verified from
-the website. See [Express capabilities](https://learn.microsoft.com/en-us/azure/container-apps/express-overview).
+gateway. Real generation from the public site was observed in the user's
+2026-12-07 screenshot, independently of the Mac. This demonstrates deployment
+and inference for that request, not general reliability or financial accuracy. See [Express capabilities](https://learn.microsoft.com/en-us/azure/container-apps/express-overview).
+
+### Observed Azure LLM milestone — 2026-12-07
+
+The protected image from commit `a2f799a` passed real generation in manual
+workflow run `47927821150` and was published as
+`ghcr.io/maxlaroof/riskpilot-llm@sha256:6d15dab4570d88449af71e46c83028af8791a0f695983e685558b105d7fe6c9a`.
+The user then confirmed a full AI paragraph in the Azure website. Keys were
+synchronized through Azure secrets and the client uses a secret reference.
+The accepted paragraph still incorrectly grouped VaR and ES as loss thresholds,
+despite separately giving the ES tail-mean definition. The next client revision
+adds targeted rejection of that observed wording and clarifies the prompt.
+It does not rewrite generated text silently or claim full semantic validation.
+The Ollama image is unchanged by this prompt/validation correction; only the
+normal website CI deployment is needed, followed by another site generation.
+Portfolio selection and visual redesign remain pending V2 work.
 
 ### Build the inference image locally
 
@@ -636,8 +653,9 @@ extend billable time; this is not a per-answer quote or a spending cap.
 The free grant is shared with the existing site, and other resources continue
 to consume credit. The account showed EUR 89.71 remaining and spending limit
 `On`; credit expiration has not been established. The initial LLM app has been
-created; the gateway revision is not yet deployed. Azure inference performance
-and actual usage remain unverified.
+created and the protected gateway deployed. A site generation was observed;
+Azure latency, reliability over multiple requests and actual usage remain
+unmeasured.
 
 Sources: [Retail Prices API](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices),
 [Container Apps pricing](https://azure.microsoft.com/en-us/pricing/details/container-apps/),
@@ -671,9 +689,10 @@ RISKPILOT_LLM_ENABLED=1 conda run -n riskpilot python -m streamlit run app.py --
 
 Tests exercise URL selection, rejection of invalid origins before networking,
 and explicit enable/disable flag precedence using mocked services. A passing
-suite does not establish a deployed cloud LLM or acceptable cloud latency.
-The next acceptance check is an actual response from the deployed site without
-using the developer's Mac, with the factual summary still available on failure.
+suite does not establish acceptable cloud latency or semantic accuracy.
+A real site response was subsequently observed on 2026-12-07. The next check
+is a new site generation after the targeted ES correction; rejected outputs
+must leave the Python factual summary available.
 
 Before provisioning inference, confirm remaining student credits and spending
 limit, regional quotas, model memory needs and measured response time. Ollama

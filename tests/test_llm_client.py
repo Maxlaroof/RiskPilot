@@ -196,6 +196,17 @@ def test_financial_commentary_rules(commentary, rejected):
 @pytest.mark.parametrize(
     "commentary, rejected",
     [
+        pytest.param("L’ES historique est un seuil de perte.", True, id="es_threshold"),
+        pytest.param("L'Expected Shortfall représente un seuil estimé.", True, id="shortfall_threshold"),
+        pytest.param("L’ES historique correspond à un seuil de perte.", True, id="es_threshold_variant"),
+        pytest.param("Ces indicateurs sont des seuils de perte.", True, id="collective_threshold"),
+        pytest.param("Ces indicateurs ne sont pas des pertes maximales garanties, mais plutôt des seuils de perte.", True, id="azure_observed_collective_error"),
+        pytest.param("CES INDICATEURS\nNE SONT PAS DES PERTES MAXIMALES GARANTIES, MAIS PLUTÔT DES SEUILS DE PERTE.", True, id="collective_case_whitespace"),
+        pytest.param("La VaR et l’ES historique sont des seuils de perte.", True, id="named_collective_threshold"),
+        pytest.param("L’ES historique n’est pas un seuil de perte.", False, id="valid_es_threshold_negation"),
+        pytest.param("La VaR est un seuil de perte. L’ES est une perte moyenne dans la queue défavorable.", False, id="valid_distinct_risk_definitions"),
+        pytest.param("Ces indicateurs ne sont pas des pertes maximales garanties.", False, id="valid_collective_loss_limit"),
+        pytest.param("Ces indicateurs ne sont pas des seuils de perte.", False, id="valid_collective_threshold_negation"),
         pytest.param("La VaR est une perte maximale.", True, id="var_maximum"),
         pytest.param("La VaR historique correspond à la perte maximale.", True, id="historical_var_maximum"),
         pytest.param("L’ES historique représente une perte maximale.", True, id="es_maximum"),

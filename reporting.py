@@ -227,7 +227,18 @@ def validate_commentary(commentary):
         r"(?:var|es|expected\s+shortfall)"
         r"(?:\s+(?:historique|parametrique|monte[\s-]carlo))?"
     )
+    es = r"(?:es|expected\s+shortfall)(?:\s+historique)?"
+    collective = r"(?:ces|les)\s+(?:deux\s+)?(?:indicateurs|mesures)"
     patterns = [
+        # Targeted regression cases: ES is a tail mean, not a threshold.
+        rf"\b{es}\s+(?:est|represente|mesure|constitue|correspond\s+a)\s+"
+        r"(?:un|le)\s+seuil\b",
+        rf"\b{collective}\s+(?:sont|representent|constituent)\s+"
+        r"(?:des|les)\s+seuils?\b",
+        rf"\b{collective}\s+ne\s+sont\s+pas\s+[^.!?;]*,\s*"
+        r"mais\s+(?:plutot\s+)?(?:des|les)\s+seuils?\b",
+        rf"\bvar(?:\s+historique)?\s+et\s+(?:l['’]\s*)?{es}\s+"
+        r"(?:sont|representent|constituent)\s+(?:des|les)\s+seuils?\b",
         rf"\b(?:volatilite|{metric})\s+"
         r"(?:est|represente|mesure|indique|constitue|correspond\s+a)\s+"
         r"(?:la|une)\s+perte\s+maximale\b",
