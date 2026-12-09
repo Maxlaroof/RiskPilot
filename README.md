@@ -308,7 +308,8 @@ and LLM responses.
   or overlapping fund holdings ([MSCI IndexMetrics](https://www.msci.com/documents/10199/402635a5-fd5d-498e-985a-1bec8ff8d8b1)).
 - The return calculation assumes daily rebalancing to the selected weights.
 - Transaction costs, taxes and slippage are excluded.
-- Annualization assumes 252 trading sessions per year.
+- Annualization uses the explicitly selected calendar: 252 shared observations
+  for stocks/ETFs/mixed portfolios, or 365 consecutive daily observations for crypto-only portfolios.
 - Risk estimates use a one-trading-day horizon.
 - Parametric and Monte Carlo estimates rely on distribution assumptions.
 - Historical estimates depend on the selected sample and may miss future extremes.
@@ -561,6 +562,71 @@ The three manual SPY/IEF/QQQ trials on 2026-11-30 returned the same historical
 limitations text, consistent with the existing prompt. A separate descriptive
 prompt trial was not adopted: two outputs were rejected, and an accepted zero
 case misinterpreted drawdown. The local AI task now uses the factual summary as its reformulation source.
+
+## Crypto extension — prepared after v2.0.0
+
+The frozen `v2.0.0` release remains unchanged. This extension adds Yahoo Finance
+`CRYPTOCURRENCY` search results alongside stocks and ETFs, with examples such
+as `BTC-USD` and `ETH-USD`. They use the existing zero-weight add/remove flow,
+manual allocations and data provider; no new paid service or dependency.
+This covers spot price histories offered by the provider, not every asset,
+wallet, exchange balance, derivative, bond, staking yield or tax calculation.
+
+### Choose the portfolio calendar explicitly
+
+Use **Portfolio calendar** in the sidebar:
+
+- **Crypto only · 365 days/year** retains weekend prices and annualizes at
+  365 observations. All shared prices must be on consecutive calendar dates;
+  a missing day stops analysis rather than filling prices or silently changing
+  the calendar. The risk horizon is one calendar day, and backtesting uses
+  365 prior returns. Select a long enough history for backtesting.
+- **Stocks / ETFs / mixed · 252 observations/year** is the default. It first
+  intersects valid price dates across active holdings, then calculates returns.
+  A Friday-to-Monday crypto move is therefore retained in Monday's interval;
+  it is not dropped by differencing before alignment. No closed-market prices
+  are invented. The assumed annualization is 252 shared observations; this
+  is a modeling convention, not a calendar inferred from ticker spelling.
+  Risk is reported per observed interval of variable calendar duration,
+  not as a guaranteed one-calendar-day measure. Backtesting uses 252 intervals.
+
+The app does not automatically classify a manually typed ticker or choose the
+calendar for the user. For an all-crypto portfolio, explicitly select the
+365-day mode. Zero-weight instruments do not affect calculations or calendars.
+The model rebalances to selected weights on each shared observation date.
+Crypto movements within excluded weekend dates are not separately modeled as
+weekend portfolio observations or separate rebalancing events in mixed mode.
+Daily stock and crypto closing prices can refer to different market time zones;
+these are date-aligned daily histories, not synchronized intraday valuations.
+Keep a common quotation currency: currency conversion is still not implemented.
+
+New app reports record `periods_per_year`, `calendar_basis` and rebalancing
+on observations in `assumptions`. The risk section, factual summary, TXT and
+LLM prompt distinguish `one_calendar_day` from `one_observation_interval`.
+Previously exported reports with `one_trading_day` remain supported. JSON
+schema version remains 1.0; consumers must allow the documented assumption
+fields and additional supported horizon values. Stored V1/V2 examples are
+historical snapshots and are not rewritten.
+
+Validation in a preparation copy: **206 tests passed**, including weekend
+returns, a Friday-to-Monday 33.1% crypto move in a mixed input, gap rejection,
+calendar-specific annualization/backtest windows, exports and LLM prompt
+horizons. Real local Yahoo checks found Bitcoin crypto matches and downloaded
+31 daily price rows for BTC/ETH (30 returns at 365), and SPY/BTC (21 common
+returns at 252). These are provider connectivity checks, not investment
+recommendations or financial validation. Azure acceptance remains pending.
+
+After deployment, verify an all-crypto portfolio with the 365-day option, then
+a stock/crypto mix with the 252-observation option; inspect exported assumptions
+and the factual/AI risk horizon. Only the normal website CI deploy is needed;
+the Ollama image is unchanged. Before adding a GitHub link to a CV, ensure the
+repository is actually public and review tracked files, dependencies/licensing
+and presentation claims; a private repository cannot be viewed by recruiters
+without access. Public visibility has not been changed by this patch.
+
+Sources: [yfinance search](https://ranaroussi.github.io/yfinance/reference/api/yfinance.Search.html),
+[yfinance download](https://ranaroussi.github.io/yfinance/reference/yfinance.functions.html),
+[crypto/stock trading calendars](https://help.coinbase.com/en-gb/trading-and-funding/trading-hours-market-closures).
 
 ## Version 2 — implementation record
 

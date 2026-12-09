@@ -317,3 +317,23 @@ def test_ollama_rejects_bad_secret_before_network(monkeypatch, api_key):
     with pytest.raises(ValueError, match="configuration") as error:
         llm_client.generate_local_comment("Test")
     assert api_key not in str(error.value)
+
+
+
+@pytest.mark.parametrize("horizon,expected_label", [
+    ("one_calendar_day", "sur un jour calendaire"),
+    ("one_observation_interval", "durée variable"),
+])
+def test_crypto_and_mixed_horizons_reach_llm_and_validation(monkeypatch, horizon, expected_label):
+    report = analysis_report()
+    report["risk"]["horizon"] = horizon
+    result = {
+        "metrics": {**report["performance"], **report["risk"]["metrics"],
+                    "confidence_level": report["risk"]["confidence_level"]},
+        "commentary": build_factual_summary(report),
+    }
+    def fake_generate(prompt, *, format_schema=None):
+        assert expected_label in prompt
+        return json.dumps(result, ensure_ascii=False)
+    monkeypatch.setattr(llm_client, "generate_local_comment", fake_generate)
+    assert llm_client.generate_local_analysis(report) == result

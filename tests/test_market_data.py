@@ -109,3 +109,58 @@ def test_search_provider_failure_is_not_an_empty_result(monkeypatch):
     monkeypatch.setattr("market_data.yf.Search", fail)
     with pytest.raises(TimeoutError):
         search_assets("Apple")
+
+
+
+def test_search_includes_crypto_but_not_derivatives(monkeypatch):
+    from types import SimpleNamespace
+    from market_data import search_assets
+    monkeypatch.setattr("market_data.yf.Search", lambda *a, **k: SimpleNamespace(quotes=[
+        {"symbol": "BTC-USD", "quoteType": "CRYPTOCURRENCY", "shortname": "Bitcoin USD", "exchange": "CCC"},
+        {"symbol": "ETH-USD", "quoteType": "CRYPTOCURRENCY", "shortname": "Ethereum USD"},
+        {"symbol": "BTC=F", "quoteType": "FUTURE"},
+        {"symbol": "EURUSD=X", "quoteType": "CURRENCY"},
+    ]))
+    assert [(x["ticker"], x["type"]) for x in search_assets("Bitcoin")] == [
+        ("BTC-USD", "Crypto"), ("ETH-USD", "Crypto"),
+    ]
+
+
+def test_mixed_returns_include_friday_to_monday_crypto_move():
+    from market_data import prepare_price_returns
+    prices = pd.DataFrame({
+        "SPY": [100.0, None, None, 110.0, 99.0, 105.0],
+        "BTC-USD": [100.0, 110.0, 121.0, 133.1, 146.41, 161.051],
+    }, index=pd.date_range("2026-01-02", periods=6))
+    returns = prepare_price_returns(prices)
+    assert list(returns.index) == list(pd.to_datetime(["2026-01-05", "2026-01-06", "2026-01-07"]))
+    assert returns.loc["2026-01-05", "BTC-USD"] == pytest.approx(.331)
+    assert returns.loc["2026-01-05", "SPY"] == pytest.approx(.10)
+    assert returns["BTC-USD"].tolist() == pytest.approx([.331, .1, .1])
+    # The unfilled input remains unchanged.
+    assert prices["SPY"].isna().sum() == 2
+
+
+def test_crypto_calendar_keeps_weekends():
+    from market_data import prepare_price_returns
+    prices = pd.DataFrame({"BTC-USD": [100., 110., 121., 133.1]}, index=pd.date_range("2026-01-02", periods=4))
+    returns = prepare_price_returns(prices, periods_per_year=365)
+    assert returns.index.day_of_week.tolist() == [5, 6, 0]
+    assert returns["BTC-USD"].tolist() == pytest.approx([.1, .1, .1])
+
+
+@pytest.mark.parametrize("missing_day", ["2026-01-03", "2026-01-05"])
+def test_crypto_daily_calendar_rejects_gaps_without_filling(missing_day):
+    from market_data import prepare_price_returns
+    prices = pd.DataFrame({"BTC-USD": [100., 110., 121., 133.1, 140.]}, index=pd.date_range("2026-01-02", periods=5))
+    prices.loc[missing_day] = float("nan")
+    with pytest.raises(ValueError, match="consecutive daily prices"):
+        prepare_price_returns(prices, periods_per_year=365)
+
+
+def test_shared_calendar_uses_matched_endpoints_for_missing_weekday():
+    from market_data import prepare_price_returns
+    prices = pd.DataFrame({"SPY": [100., None, 121.], "BTC-USD": [100., 110., 121.]}, index=pd.date_range("2026-01-05", periods=3))
+    returns = prepare_price_returns(prices)
+    assert len(returns) == 1
+    assert returns.iloc[0].tolist() == pytest.approx([.21, .21])

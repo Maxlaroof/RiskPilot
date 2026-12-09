@@ -282,3 +282,38 @@ def test_observations_use_unrounded_metrics(cumulative, drawdown, direction, obs
 def test_observations_reject_invalid_or_inconsistent_metrics(report):
     with pytest.raises(ValueError):
         build_performance_observations(report)
+
+
+
+@pytest.mark.parametrize("periods,horizon,calendar", [
+    (365, "one_calendar_day", "calendar_days"),
+    (252, "one_observation_interval", "shared_price_dates"),
+])
+def test_calendar_assumptions_and_risk_horizon_survive_exports(periods, horizon, calendar):
+    from reporting import build_risk_report, build_factual_summary, build_analysis_prompt
+    report = build_performance_report(
+        weights=pd.Series({"BTC-USD": 1.0}),
+        portfolio_returns=pd.Series([.1, -.02], index=pd.date_range("2026-01-03", periods=2)),
+        cumulative_return=.078, annualized_return=.15,
+        annualized_volatility=.3, maximum_drawdown=-.02,
+        periods_per_year=periods, shared_price_calendar=True,
+    )
+    report["risk"] = build_risk_report(
+        confidence=.95, historical_var=.02, parametric_var=.03,
+        historical_es=.04, monte_carlo_var=.03, horizon=horizon,
+    )
+    assert report["assumptions"]["periods_per_year"] == periods
+    assert report["assumptions"]["calendar_basis"] == calendar
+    assert "trading_sessions_per_year" not in report["assumptions"]
+    summary = build_factual_summary(report)
+    assert ("un jour calendaire" if periods == 365 else "durée variable") in summary
+    exported = json.loads(build_analysis_prompt(report).split("DONNÉES JSON :\n", 1)[1])
+    assert exported == report
+    assert exported["risk"]["horizon"] == horizon
+
+
+def test_risk_report_rejects_unknown_horizon():
+    from reporting import build_risk_report
+    with pytest.raises(ValueError, match="horizon"):
+        build_risk_report(confidence=.95, historical_var=.02, parametric_var=.03,
+                          historical_es=.04, monte_carlo_var=.03, horizon="unknown")

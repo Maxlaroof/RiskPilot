@@ -10,6 +10,7 @@ def load_prices(tickers, period):
         group_by="column",
         progress=False,
         timeout=20,
+        ignore_tz=True,
     )
 
     if data is None or data.empty:
@@ -48,7 +49,7 @@ def load_prices(tickers, period):
 
 
 def search_assets(query):
-    """Return stock/ETF matches; search results do not prove price availability."""
+    """Return stock/ETF/crypto matches; search results do not prove price availability."""
     if not isinstance(query, str) or not 2 <= len(query.strip()) <= 80:
         raise ValueError("Enter between 2 and 80 characters to search.")
     result = yf.Search(
@@ -58,7 +59,7 @@ def search_assets(query):
     matches = []
     seen = set()
     for quote in result.quotes:
-        if not isinstance(quote, dict) or quote.get("quoteType") not in {"EQUITY", "ETF"}:
+        if not isinstance(quote, dict) or quote.get("quoteType") not in {"EQUITY", "ETF", "CRYPTOCURRENCY"}:
             continue
         symbol = quote.get("symbol")
         if not isinstance(symbol, str) or not symbol.strip():
@@ -72,7 +73,26 @@ def search_assets(query):
         matches.append({
             "ticker": symbol,
             "name": name if isinstance(name, str) else symbol,
-            "type": "ETF" if quote["quoteType"] == "ETF" else "Stock",
+            "type": {"EQUITY": "Stock", "ETF": "ETF", "CRYPTOCURRENCY": "Crypto"}[quote["quoteType"]],
             "exchange": exchange if isinstance(exchange, str) else "",
         })
     return matches
+
+
+
+def prepare_price_returns(prices, *, periods_per_year=252):
+    """Use common price dates before pct_change; never fill closed markets."""
+    if periods_per_year not in (252, 365):
+        raise ValueError("Annualization must use 252 observations or 365 calendar days.")
+    if not isinstance(prices.index, pd.DatetimeIndex) or prices.index.hasnans or not prices.index.is_unique:
+        raise ValueError("Prices must have unique, valid daily dates.")
+    common = prices.sort_index().dropna(how="any")
+    if periods_per_year == 365 and len(common) > 1:
+        gaps = common.index.to_series().diff().dropna()
+        if not gaps.eq(pd.Timedelta(days=1)).all():
+            raise ValueError(
+                "The crypto-only calendar requires consecutive daily prices. "
+                "For a mixed portfolio choose the 252-observation calendar; "
+                "otherwise check for missing crypto prices."
+            )
+    return common.pct_change(fill_method=None).dropna(how="any")

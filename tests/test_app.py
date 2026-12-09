@@ -362,3 +362,63 @@ def test_search_failure_keeps_portfolio_and_clears_old_results(monkeypatch, fail
         assert any(expected in item.value for item in app.info)
     finally:
         st.cache_data.clear()
+
+
+
+@pytest.mark.parametrize("calendar,tickers,weights,expected_count,expected_horizon", [
+    ("crypto", ["BTC-USD", "ETH-USD"], [60., 40.], 5, "one_calendar_day"),
+    ("shared", ["SPY", "BTC-USD"], [50., 50.], 3, "one_observation_interval"),
+])
+def test_crypto_and_mixed_calendars_reach_metrics_and_report(
+    monkeypatch, calendar, tickers, weights, expected_count, expected_horizon,
+):
+    prices = pd.DataFrame({
+        "SPY": [100., None, None, 110., 99., 105.],
+        "BTC-USD": [100., 110., 121., 115., 126., 133.],
+        "ETH-USD": [50., 52., 54., 51., 55., 57.],
+    }, index=pd.date_range("2026-01-02", periods=6))
+    monkeypatch.setattr("market_data.load_prices", lambda requested, period: prices[list(requested)])
+    monkeypatch.delenv("RISKPILOT_LLM_ENABLED", raising=False)
+    monkeypatch.delenv("RISKPILOT_LOCAL_LLM", raising=False)
+    st.cache_data.clear()
+    try:
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=20)
+        app.session_state["portfolio_data"] = pd.DataFrame({"Ticker": tickers, "Weight (%)": weights})
+        app.session_state["portfolio_editor_version"] = 0
+        app.session_state["portfolio_calendar"] = calendar
+        app.run()
+        assert not app.exception
+        assert not app.error
+        report = json.loads(app.json[0].value)
+        assert report["history"]["return_observations"] == expected_count
+        assert report["risk"]["horizon"] == expected_horizon
+        periods = 365 if calendar == "crypto" else 252
+        assert report["assumptions"]["periods_per_year"] == periods
+        common = prices[tickers].dropna()
+        expected_returns = common.pct_change(fill_method=None).dropna().mul(pd.Series(dict(zip(tickers, weights))) / 100).sum(axis=1)
+        expected_annual = (1 + expected_returns).prod() ** (periods / len(expected_returns)) - 1
+        expected_vol = expected_returns.std() * periods ** .5
+        assert report["performance"]["annualized_return"] == pytest.approx(expected_annual)
+        assert report["performance"]["annualized_volatility"] == pytest.approx(expected_vol)
+        assert any(f"more than {periods} return observations" in x.value for x in app.info)
+        assert len(app.get("download_button")) == 2
+    finally:
+        st.cache_data.clear()
+
+
+def test_search_crypto_is_added_at_zero_weight_without_changing_allocation(monkeypatch):
+    def search(query):
+        return [{"ticker": "BTC-USD", "name": "Bitcoin USD", "type": "Crypto", "exchange": "CCC"}]
+    try:
+        app = _asset_search_app(monkeypatch, search)
+        app.text_input(key="asset_query").set_value("Bitcoin")
+        app.button(key="search_assets").click().run()
+        app.button(key="add_asset").click().run()
+        assert not app.exception
+        assert not app.error
+        holdings = app.session_state["portfolio_data"]
+        assert holdings.iloc[-1].to_dict() == {"Ticker": "BTC-USD", "Weight (%)": 0.0}
+        assert holdings["Weight (%)"].tolist() == [40., 25., 20., 15., 0.]
+        assert app.session_state["portfolio_calendar"] == "shared"
+    finally:
+        st.cache_data.clear()

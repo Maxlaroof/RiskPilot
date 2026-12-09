@@ -2,7 +2,7 @@ import json
 import logging
 import streamlit as st
 import pandas as pd
-from market_data import load_prices, search_assets
+from market_data import load_prices, search_assets, prepare_price_returns
 from portfolio import (
     calculate_portfolio_returns,
     calculate_weight_concentration,
@@ -96,13 +96,13 @@ with portfolio_tab:
         st.session_state.portfolio_editor_version = 0
 
     st.caption(
-        "Search stocks and ETFs by name or ticker, or enter a Yahoo Finance symbol "
+        "Search stocks, ETFs and cryptocurrencies by name or ticker, or enter a Yahoo Finance symbol "
         "directly in the table. Use instruments quoted in the same currency: "
         "currency conversion is not included."
     )
     with st.form("asset_search_form"):
         asset_query = st.text_input(
-            "Find a stock or ETF", placeholder="Company, fund name or ticker",
+            "Find a stock, ETF or crypto", placeholder="Apple, Bitcoin, BTC-USD, ETH-USD...",
             max_chars=80, key="asset_query",
         )
         search_submitted = st.form_submit_button("Search", key="search_assets")
@@ -116,7 +116,7 @@ with portfolio_tab:
             st.session_state.asset_search_results = results
             if not results:
                 st.session_state.asset_search_message = (
-                    "No matching stocks or ETFs found. Try another name or enter "
+                    "No matching stocks, ETFs or cryptocurrencies found. Try another name or enter "
                     "a Yahoo Finance ticker directly in the table."
                 )
         except ValueError:
@@ -210,7 +210,19 @@ with st.sidebar:
         format_func=lambda x: f"{x:.0%}",
     )
 
-    st.caption("Daily rebalancing · Transaction costs excluded")
+    calendar_labels = {
+        "shared": "Stocks / ETFs / mixed · 252 observations/year",
+        "crypto": "Crypto only · 365 days/year",
+    }
+    portfolio_calendar = st.selectbox(
+        "Portfolio calendar", options=list(calendar_labels),
+        format_func=calendar_labels.get, key="portfolio_calendar",
+        help="Use crypto-only for daily crypto prices including weekends. Mixed portfolios use shared price dates.",
+    )
+    periods_per_year = 365 if portfolio_calendar == "crypto" else 252
+    risk_horizon = "one_calendar_day" if portfolio_calendar == "crypto" else "one_observation_interval"
+    interval_label = "calendar day" if portfolio_calendar == "crypto" else "shared-price interval"
+    st.caption("Rebalancing on each observation · Transaction costs excluded")
 
 # Clean the values entered in the table
 ticker_column = (
@@ -289,11 +301,19 @@ with data_details:
 
 
 
-# Calculate daily asset returns without filling missing prices
-daily_returns = prices.pct_change(fill_method=None)
+# Align price dates BEFORE returns so mixed portfolios retain weekend crypto moves.
+try:
+    daily_returns = prepare_price_returns(prices, periods_per_year=periods_per_year)
+except ValueError as error:
+    st.error(str(error))
+    st.stop()
 
-# Keep dates with a valid return for every asset
-daily_returns = daily_returns.dropna(how="any")
+with overview_tab:
+    st.caption(
+        f"Calendar: {periods_per_year} observations/year. Returns use consecutive shared price dates; "
+        "no missing prices are filled. In mixed portfolios, intervals may span weekends or holidays. "
+        "Daily closes can use different market time zones; this is not synchronized intraday valuation."
+    )
 
 if len(daily_returns) < 2:
     st.error("Not enough shared price history to calculate returns.")
@@ -306,15 +326,15 @@ portfolio_returns = calculate_portfolio_returns(
 )
 
 with data_details:
-    st.subheader("Daily portfolio returns")
+    st.subheader("Portfolio returns between shared price dates")
     st.dataframe(
-        portfolio_returns.tail(10).to_frame("Portfolio daily return")
+        portfolio_returns.tail(10).to_frame("Portfolio interval return")
         .style.format("{:.2%}"),
         width="stretch",
     )
 
     st.caption(
-        f"{len(portfolio_returns)} daily returns available for risk calculations."
+        f"{len(portfolio_returns)} return observations available for risk calculations."
     )
 
 with correlation_panel:
@@ -331,7 +351,7 @@ with correlation_panel:
     )
 
 with risk_overview:
-    st.header("Daily risk estimates")
+    st.header("Risk estimates per observation")
 
     historical_var = calculate_historical_var(
         portfolio_returns, confidence=confidence
@@ -361,7 +381,7 @@ with risk_overview:
     col4.metric("Monte Carlo VaR", f"{monte_carlo_var:.2%}", border=True)
 
     st.caption(
-        f"Daily risk estimates · Confidence level: {confidence:.0%} · "
+        f"Risk per {interval_label} · Confidence level: {confidence:.0%} · "
         f"{len(portfolio_returns)} historical returns · "
         "10,000 Monte Carlo simulations"
     )
@@ -382,17 +402,17 @@ with performance_panel:
 
     st.caption(
         "Compounded performance over the available return dates. "
-        "Assumes daily rebalancing to the selected weights, "
+        "Assumes rebalancing to the selected weights on each shared price date, "
         "without transaction costs."
     )
 
-    annualized_return = calculate_annualized_return(portfolio_returns)
+    annualized_return = calculate_annualized_return(portfolio_returns, periods_per_year=periods_per_year)
 
-    annualized_volatility = calculate_annualized_volatility(portfolio_returns)
+    annualized_volatility = calculate_annualized_volatility(portfolio_returns, periods_per_year=periods_per_year)
 
     st.caption(
-        "Annualization assumes 252 trading sessions per year. "
-        "Calculated from the available daily portfolio returns."
+        f"Annualization assumes {periods_per_year} observations per year. "
+        "Calculated from the available shared-price return intervals."
     )
 
 with drawdown_panel:
@@ -418,7 +438,7 @@ with overview_metrics:
     volatility_col.metric("Annualized Volatility", f"{annualized_volatility:.2%}", border=True)
     drawdown_col.metric("Maximum Drawdown", f"{maximum_drawdown:.2%}", border=True)
 overview_context.caption(
-    f"{len(weights)} active holdings · {len(portfolio_returns)} shared daily returns · "
+    f"{len(weights)} active holdings · {len(portfolio_returns)} shared return observations · "
     f"{portfolio_returns.index.min():%d %b %Y} – {portfolio_returns.index.max():%d %b %Y} · "
     f"Risk confidence: {confidence:.0%}"
 )
@@ -426,11 +446,11 @@ overview_context.caption(
 with backtest_panel:
     st.header("Historical VaR Backtesting")
 
-    backtest_window = 252
+    backtest_window = periods_per_year
 
     if len(portfolio_returns) <= backtest_window:
         st.info(
-            "Backtesting requires more than 252 daily returns. "
+            f"Backtesting requires more than {backtest_window} return observations. "
             "Select a longer price history."
         )
     else:
@@ -446,7 +466,7 @@ with backtest_panel:
 
         days_col, exceptions_col, observed_col, expected_col = st.columns(4)
 
-        days_col.metric("Days evaluated", len(backtest))
+        days_col.metric("Intervals evaluated", len(backtest))
         exceptions_col.metric("VaR exceptions", exception_count)
         observed_col.metric("Observed exception rate", f"{exception_rate:.2%}")
         expected_col.metric("Nominal exception rate", f"{expected_rate:.2%}")
@@ -455,14 +475,14 @@ with backtest_panel:
             backtest[["loss", "var"]]
             .mul(100)
             .rename(columns={
-                "loss": "Daily loss (%)",
+                "loss": "Interval loss (%)",
                 "var": "Historical VaR (%)",
             })
         )
 
         st.caption(
-            f"Each daily VaR uses only the previous {backtest_window} returns. "
-            "An exception occurs when the daily loss exceeds VaR. "
+            f"Each VaR uses only the previous {backtest_window} return observations. "
+            "An exception occurs when the interval loss exceeds VaR. "
             "Negative losses represent gains. "
             "The nominal exception rate is a reference, not a guarantee "
             "or a statistical validation of the model."
@@ -588,6 +608,8 @@ with reports_tab:
             annualized_return=annualized_return,
             annualized_volatility=annualized_volatility,
             maximum_drawdown=maximum_drawdown,
+            periods_per_year=periods_per_year,
+            shared_price_calendar=True,
         )
 
         performance_report["risk"] = build_risk_report(
@@ -596,6 +618,7 @@ with reports_tab:
             parametric_var=parametric_var,
             historical_es=historical_es,
             monte_carlo_var=monte_carlo_var,
+            horizon=risk_horizon,
         )
 
 
