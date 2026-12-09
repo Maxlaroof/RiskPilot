@@ -146,6 +146,7 @@ technical demonstration; systematic AI evaluation remains an open work item.
 ## Features
 
 - Interactive portfolio editor with ticker and allocation validation.
+- Stock/ETF search by name or ticker, explicit add/remove controls and preserved allocations.
 - Historical adjusted prices retrieved through yfinance.
 - Cached market data retrieval.
 - Configurable price history and risk confidence level.
@@ -535,7 +536,45 @@ adds targeted rejection of that observed wording and clarifies the prompt.
 It does not rewrite generated text silently or claim full semantic validation.
 The Ollama image is unchanged by this prompt/validation correction; only the
 normal website CI deployment is needed, followed by another site generation.
-Portfolio selection and visual redesign remain pending V2 work.
+On 2026-12-09, the user supplied a new site paragraph with distinct VaR
+threshold and ES tail-mean definitions, without the observed collective error.
+This confirms that example after the targeted correction, not universal accuracy.
+The next lot prepares stock/ETF search and selection; visual redesign remains pending.
+
+### Stock and ETF selection — prepared 2026-12-09
+
+The portfolio form searches by company/fund name or Yahoo Finance ticker via
+[yfinance Search](https://ranaroussi.github.io/yfinance/reference/api/yfinance.Search.html).
+Results show the symbol, name, product type and exchange when available;
+only stock (`EQUITY`) and ETF matches are offered. The default four ETFs are
+examples, not a fixed investment universe. Search runs only on explicit submit,
+requests at most ten quotes without news and uses a ten-second provider timeout;
+successful results are cached for ten minutes. It uses the existing provider
+and dependency, without a new paid service.
+
+1. Enter a name or ticker and click **Search**.
+2. Select the intended instrument and exchange, then **Add to portfolio**.
+3. The new row starts at **0%**. Adjust weights in the table so the total is **100%**.
+4. Use **Holdings to remove** and **Remove selected holdings** to delete rows.
+
+Adding/removing rows preserves the current edited weights and never silently
+rebalances the portfolio. Duplicate additions are refused. Empty or failed
+searches clear stale results without deleting holdings; manual ticker entry
+in the dynamic table remains available. Holdings are kept only in the current
+Streamlit session, with no new persistent portfolio storage. A zero-weight
+holding is not downloaded or included in calculations/exports until assigned
+a positive weight. Existing allocation and historical-data checks still apply.
+
+Search results are not a guarantee of available adjusted prices, common history
+or product suitability. The search covers stocks/ETFs, not derivative or bond
+pricing. Instruments should be quoted in the same currency; the model still
+does not convert currencies. No financial formula or AI behavior is changed.
+
+Validation: 192 automated tests pass in a copy, including add/remove with edited
+weights, duplicate prevention, empty-portfolio recovery and search failures.
+One live local query for `Apple` returned stock matches including `AAPL`, with
+name and exchange; Azure search and the complete interaction remain to be
+confirmed after the regular website CI deployment. No LLM image rebuild is needed.
 
 ### Build the inference image locally
 

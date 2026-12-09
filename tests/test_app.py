@@ -270,3 +270,95 @@ def test_server_feature_flag_overrides_legacy_flag(monkeypatch, enabled, visible
         assert len(app.get("download_button")) == 2
     finally:
         st.cache_data.clear()
+
+
+
+def _asset_search_app(monkeypatch, search):
+    prices = pd.DataFrame(
+        {ticker: [100.0, 110.0, 99.0, 105.0] for ticker in ("SPY", "QQQ", "IEF", "GLD")},
+        index=pd.date_range("2025-01-06", periods=4),
+    )
+    monkeypatch.delenv("RISKPILOT_LLM_ENABLED", raising=False)
+    monkeypatch.delenv("RISKPILOT_LOCAL_LLM", raising=False)
+    monkeypatch.setattr("market_data.load_prices", lambda tickers, period: prices[list(tickers)])
+    monkeypatch.setattr("market_data.search_assets", search)
+    st.cache_data.clear()
+    return AppTest.from_file(
+        str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=20,
+    ).run()
+
+
+def test_search_add_remove_preserves_edits_and_never_rebalances(monkeypatch):
+    calls = []
+    def search(query):
+        calls.append(query)
+        return [{"ticker": "AAPL", "name": "Apple Inc.", "type": "Stock", "exchange": "NASDAQ"}]
+    try:
+        app = _asset_search_app(monkeypatch, search)
+        assert not calls  # No provider request on initial load.
+        app.session_state["portfolio_editor_0"] = {
+            "edited_rows": {0: {"Weight (%)": 35.0}, 1: {"Weight (%)": 30.0}},
+            "added_rows": [], "deleted_rows": [],
+        }
+        app.text_input(key="asset_query").set_value("Apple")
+        app.button(key="search_assets").click().run()
+        assert not app.exception
+        assert calls == ["Apple"]
+        app.button(key="add_asset").click().run()
+        assert not app.exception
+        assert not app.error
+        holdings = app.session_state["portfolio_data"]
+        assert holdings["Ticker"].tolist() == ["SPY", "QQQ", "IEF", "GLD", "AAPL"]
+        assert holdings["Weight (%)"].tolist() == [35.0, 30.0, 20.0, 15.0, 0.0]
+        # Zero-weight addition is not downloaded or silently assigned an allocation.
+        report = json.loads(app.json[0].value)
+        assert [item["ticker"] for item in report["portfolio"]] == ["SPY", "QQQ", "IEF", "GLD"]
+        app.button(key="add_asset").click().run()
+        assert len(app.session_state["portfolio_data"]) == 5
+        assert any("already in your portfolio" in item.value for item in app.info)
+        app.multiselect(key="remove_holdings_1").set_value([0])
+        app.button(key="remove_assets").click().run()
+        assert not app.exception
+        holdings = app.session_state["portfolio_data"]
+        assert holdings["Ticker"].tolist() == ["QQQ", "IEF", "GLD", "AAPL"]
+        assert holdings["Weight (%)"].tolist() == [30.0, 20.0, 15.0, 0.0]
+        assert any(item.value == "Allocation must total 100%." for item in app.error)
+        app.multiselect(key="remove_holdings_2").set_value([0, 1, 2, 3])
+        app.button(key="remove_assets").click().run()
+        assert not app.exception
+        assert app.session_state["portfolio_data"].empty
+        # An empty portfolio is recoverable through the search/add controls.
+        app.button(key="add_asset").click().run()
+        assert not app.exception
+        assert app.session_state["portfolio_data"]["Ticker"].tolist() == ["AAPL"]
+        assert calls == ["Apple"]
+    finally:
+        st.cache_data.clear()
+
+
+@pytest.mark.parametrize("failure", ["empty", "unavailable"])
+def test_search_failure_keeps_portfolio_and_clears_old_results(monkeypatch, failure):
+    def search(query):
+        if query == "Apple":
+            return [{"ticker": "AAPL", "name": "Apple", "type": "Stock", "exchange": "NASDAQ"}]
+        if failure == "unavailable":
+            raise TimeoutError("provider timeout")
+        return []
+    try:
+        app = _asset_search_app(monkeypatch, search)
+        original = app.session_state["portfolio_data"].copy()
+        app.text_input(key="asset_query").set_value("Apple")
+        app.button(key="search_assets").click().run()
+        assert any(button.key == "add_asset" for button in app.button)
+        app.text_input(key="asset_query").set_value("Unavailable")
+        app.button(key="search_assets").click().run()
+        assert not app.exception
+        assert not app.error
+        assert not app.session_state["asset_search_results"]
+        assert not any(button.key == "add_asset" for button in app.button)
+        pd.testing.assert_frame_equal(app.session_state["portfolio_data"], original)
+        assert app.json
+        expected = "temporarily unavailable" if failure == "unavailable" else "No matching"
+        assert any(expected in item.value for item in app.info)
+    finally:
+        st.cache_data.clear()

@@ -45,3 +45,34 @@ def load_prices(tickers, period):
         raise ValueError("Insufficient valid prices for some assets.")
 
     return prices.sort_index()
+
+
+def search_assets(query):
+    """Return stock/ETF matches; search results do not prove price availability."""
+    if not isinstance(query, str) or not 2 <= len(query.strip()) <= 80:
+        raise ValueError("Enter between 2 and 80 characters to search.")
+    result = yf.Search(
+        query.strip(), max_results=10, news_count=0, lists_count=0,
+        include_cb=False, recommended=0, timeout=10, raise_errors=True,
+    )
+    matches = []
+    seen = set()
+    for quote in result.quotes:
+        if not isinstance(quote, dict) or quote.get("quoteType") not in {"EQUITY", "ETF"}:
+            continue
+        symbol = quote.get("symbol")
+        if not isinstance(symbol, str) or not symbol.strip():
+            continue
+        symbol = symbol.strip().upper()
+        if symbol in seen:
+            continue
+        seen.add(symbol)
+        name = quote.get("longname") or quote.get("shortname") or symbol
+        exchange = quote.get("exchDisp") or quote.get("exchange") or ""
+        matches.append({
+            "ticker": symbol,
+            "name": name if isinstance(name, str) else symbol,
+            "type": "ETF" if quote["quoteType"] == "ETF" else "Stock",
+            "exchange": exchange if isinstance(exchange, str) else "",
+        })
+    return matches

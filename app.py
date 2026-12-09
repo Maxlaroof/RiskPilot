@@ -2,7 +2,7 @@ import json
 import logging
 import streamlit as st
 import pandas as pd
-from market_data import load_prices
+from market_data import load_prices, search_assets
 from portfolio import (
     calculate_portfolio_returns,
     calculate_weight_concentration,
@@ -59,6 +59,10 @@ st.set_page_config(
 def cached_load_prices(tickers, period):
     return load_prices(tickers, period)
 
+@st.cache_data(ttl=600, show_spinner=False)
+def cached_search_assets(query):
+    return search_assets(query)
+
 st.title("RiskPilot")
 st.subheader("AI-Powered Portfolio Risk Management")
 
@@ -67,19 +71,109 @@ st.write("Analyze portfolio performance and financial risks.")
 # Portfolio configuration
 st.header("Portfolio Configuration")
 
-# Default portfolio
-portfolio = pd.DataFrame({
-    "Ticker": ["SPY", "QQQ", "IEF", "GLD"],
-    "Weight (%)": [40.0, 25.0, 20.0, 15.0]
-})
+if "portfolio_data" not in st.session_state:
+    st.session_state.portfolio_data = pd.DataFrame({
+        "Ticker": ["SPY", "QQQ", "IEF", "GLD"],
+        "Weight (%)": [40.0, 25.0, 20.0, 15.0],
+    })
+    st.session_state.portfolio_editor_version = 0
 
-# Interactive portfolio editor
-edited_portfolio = st.data_editor(
-    portfolio,
-    num_rows="dynamic",
-    width="stretch",
-    hide_index=True
+st.caption(
+    "Search stocks and ETFs by name or ticker, or enter a Yahoo Finance symbol "
+    "directly in the table. Use instruments quoted in the same currency: "
+    "currency conversion is not included."
 )
+with st.form("asset_search_form"):
+    asset_query = st.text_input(
+        "Find a stock or ETF", placeholder="Company, fund name or ticker",
+        max_chars=80, key="asset_query",
+    )
+    search_submitted = st.form_submit_button("Search", key="search_assets")
+
+if search_submitted:
+    st.session_state.asset_search_results = []
+    st.session_state.asset_search_message = ""
+    try:
+        with st.spinner("Searching instruments..."):
+            results = cached_search_assets(asset_query.strip())
+        st.session_state.asset_search_results = results
+        if not results:
+            st.session_state.asset_search_message = (
+                "No matching stocks or ETFs found. Try another name or enter "
+                "a Yahoo Finance ticker directly in the table."
+            )
+    except ValueError:
+        st.session_state.asset_search_message = "Enter between 2 and 80 characters to search."
+    except Exception as error:
+        logger.warning("asset_search_failed error_type=%s", type(error).__name__)
+        st.session_state.asset_search_message = (
+            "Search is temporarily unavailable. Try again or enter a ticker "
+            "directly in the table; your portfolio has been kept."
+        )
+
+if st.session_state.get("asset_search_message"):
+    st.info(st.session_state.asset_search_message)
+
+results = st.session_state.get("asset_search_results", [])
+add_submitted = False
+if results:
+    labels = {
+        item["ticker"]: (
+            f"{item['ticker']} — {item['name']} "
+            f"({item['type']}{', ' + item['exchange'] if item['exchange'] else ''})"
+        ) for item in results
+    }
+    with st.form("add_asset_form"):
+        selected_ticker = st.selectbox(
+            "Search results", options=list(labels), format_func=labels.get,
+            key="selected_asset",
+        )
+        st.caption("New instruments start at 0%. Adjust the table to keep the total at 100%.")
+        add_submitted = st.form_submit_button("Add to portfolio", key="add_asset")
+
+version = st.session_state.portfolio_editor_version
+edited_portfolio = st.data_editor(
+    st.session_state.portfolio_data,
+    num_rows="dynamic", width="stretch", hide_index=True,
+    key=f"portfolio_editor_{version}",
+    column_config={
+        "Ticker": st.column_config.TextColumn("Ticker", required=True),
+        "Weight (%)": st.column_config.NumberColumn(
+            "Weight (%)", min_value=0.0, max_value=100.0, step=1.0, format="%.2f",
+        ),
+    },
+)
+
+# Apply structural changes to the current editor result, preserving edited weights.
+if add_submitted:
+    existing = edited_portfolio["Ticker"].fillna("").astype(str).str.strip().str.upper()
+    if selected_ticker in existing.tolist():
+        st.info("This ticker is already in your portfolio.")
+    else:
+        st.session_state.portfolio_data = pd.concat([
+            edited_portfolio,
+            pd.DataFrame({"Ticker": [selected_ticker], "Weight (%)": [0.0]}),
+        ], ignore_index=True)
+        st.session_state.portfolio_editor_version += 1
+        st.rerun()
+
+if not edited_portfolio.empty:
+    with st.form("remove_assets_form"):
+        rows_to_remove = st.multiselect(
+            "Holdings to remove", options=list(range(len(edited_portfolio))),
+            format_func=lambda i: str(edited_portfolio.iloc[i]["Ticker"]),
+            key=f"remove_holdings_{version}",
+        )
+        remove_submitted = st.form_submit_button("Remove selected holdings", key="remove_assets")
+    if remove_submitted:
+        if not rows_to_remove:
+            st.info("Select at least one holding to remove.")
+        else:
+            st.session_state.portfolio_data = edited_portfolio.drop(
+                edited_portfolio.index[rows_to_remove],
+            ).reset_index(drop=True)
+            st.session_state.portfolio_editor_version += 1
+            st.rerun()
 
 # Risk configuration
 st.header("Risk Parameters")

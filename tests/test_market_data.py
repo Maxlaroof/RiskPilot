@@ -62,3 +62,50 @@ def test_load_prices_rejects_missing_asset(monkeypatch):
 
     with pytest.raises(ValueError, match="No prices available for: GLD"):
         load_prices(("SPY", "GLD"), "1y")
+
+
+def test_search_assets_filters_types_deduplicates_and_preserves_identity(monkeypatch):
+    from types import SimpleNamespace
+    from market_data import search_assets
+    calls = []
+    def fake_search(query, **kwargs):
+        calls.append(query)
+        assert kwargs["news_count"] == 0
+        assert kwargs["timeout"] == 10
+        return SimpleNamespace(quotes=[
+            {"symbol": " aapl ", "quoteType": "EQUITY", "longname": "Apple Inc.", "exchDisp": "NASDAQ"},
+            {"symbol": "AAPL", "quoteType": "EQUITY", "shortname": "Duplicate"},
+            {"symbol": "MC.PA", "quoteType": "EQUITY", "shortname": "LVMH"},
+            {"symbol": "SPY", "quoteType": "ETF", "shortname": "SPDR S&P 500"},
+            {"symbol": "ES=F", "quoteType": "FUTURE"},
+            {"symbol": "EURUSD=X", "quoteType": "CURRENCY"},
+            {"symbol": "^GSPC", "quoteType": "INDEX"},
+            {"symbol": None, "quoteType": "EQUITY"},
+            {"symbol": " ", "quoteType": "ETF"},
+            None,
+        ])
+    monkeypatch.setattr("market_data.yf.Search", fake_search)
+    results = search_assets("  Apple  ")
+    assert calls == ["Apple"]
+    assert [item["ticker"] for item in results] == ["AAPL", "MC.PA", "SPY"]
+    assert results[0] == {"ticker": "AAPL", "name": "Apple Inc.", "type": "Stock", "exchange": "NASDAQ"}
+    assert results[2]["type"] == "ETF"
+
+
+@pytest.mark.parametrize("query", [None, "", "  ", "A", "x" * 81])
+def test_search_rejects_invalid_query_before_network(monkeypatch, query):
+    from market_data import search_assets
+    def unexpected_search(*args, **kwargs):
+        pytest.fail("Invalid query must not contact the provider.")
+    monkeypatch.setattr("market_data.yf.Search", unexpected_search)
+    with pytest.raises(ValueError):
+        search_assets(query)
+
+
+def test_search_provider_failure_is_not_an_empty_result(monkeypatch):
+    from market_data import search_assets
+    def fail(*args, **kwargs):
+        raise TimeoutError("provider timeout")
+    monkeypatch.setattr("market_data.yf.Search", fail)
+    with pytest.raises(TimeoutError):
+        search_assets("Apple")
