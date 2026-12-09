@@ -315,7 +315,7 @@ def test_search_add_remove_preserves_edits_and_never_rebalances(monkeypatch):
         assert [item["ticker"] for item in report["portfolio"]] == ["SPY", "QQQ", "IEF", "GLD"]
         app.button(key="add_asset").click().run()
         assert len(app.session_state["portfolio_data"]) == 5
-        assert any("already in your portfolio" in item.value for item in app.info)
+        assert any("already in your portfolio" in item.value for item in app.error)
         app.multiselect(key="remove_holdings_1").set_value([0])
         app.button(key="remove_assets").click().run()
         assert not app.exception
@@ -420,5 +420,60 @@ def test_search_crypto_is_added_at_zero_weight_without_changing_allocation(monke
         assert holdings.iloc[-1].to_dict() == {"Ticker": "BTC-USD", "Weight (%)": 0.0}
         assert holdings["Weight (%)"].tolist() == [40., 25., 20., 15., 0.]
         assert app.session_state["portfolio_calendar"] == "shared"
+    finally:
+        st.cache_data.clear()
+
+
+
+@pytest.mark.parametrize("entry", ["SPY", " spy ", "SpY"])
+def test_duplicate_manual_add_keeps_editor_weights_and_reports(monkeypatch, entry):
+    try:
+        app = _asset_search_app(monkeypatch, lambda query: [])
+        app.session_state["portfolio_editor_0"] = {
+            "edited_rows": {0: {"Weight (%)": 35.0}, 1: {"Weight (%)": 30.0}},
+            "added_rows": [], "deleted_rows": [],
+        }
+        app.text_input(key="manual_ticker").set_value(entry)
+        app.button(key="add_manual_asset").click().run()
+        assert not app.exception
+        assert app.session_state["portfolio_editor_version"] == 0
+        assert len(app.session_state["portfolio_data"]) == 4
+        assert len(app.error) == 1
+        assert "already in your portfolio" in app.error[0].value
+        report = json.loads(app.json[0].value)
+        assert [x["ticker"] for x in report["portfolio"]] == ["SPY", "QQQ", "IEF", "GLD"]
+        assert [x["weight"] for x in report["portfolio"]] == [.35, .30, .20, .15]
+        # The same session remains usable; a valid addition commits the edited weights.
+        app.text_input(key="manual_ticker").set_value(" btc-usd ")
+        app.button(key="add_manual_asset").click().run()
+        assert not app.exception
+        assert not app.error
+        holdings = app.session_state["portfolio_data"]
+        assert holdings["Ticker"].tolist() == ["SPY", "QQQ", "IEF", "GLD", "BTC-USD"]
+        assert holdings["Weight (%)"].tolist() == [35., 30., 20., 15., 0.]
+        app.button(key="add_manual_asset").click().run()
+        assert not app.exception
+        assert len(app.session_state["portfolio_data"]) == 5
+        assert app.session_state["portfolio_editor_version"] == 1
+        assert len(app.error) == 1
+        assert "already in your portfolio" in app.error[0].value
+        assert len(app.get("download_button")) == 2
+        assert not app.session_state["portfolio_data"]["Ticker"].isna().any()
+    finally:
+        st.cache_data.clear()
+
+
+def test_empty_manual_add_does_not_create_blank_row(monkeypatch):
+    try:
+        app = _asset_search_app(monkeypatch, lambda query: [])
+        original = app.session_state["portfolio_data"].copy()
+        app.text_input(key="manual_ticker").set_value("   ")
+        app.button(key="add_manual_asset").click().run()
+        assert not app.exception
+        assert len(app.error) == 1
+        assert "Enter a ticker" in app.error[0].value
+        pd.testing.assert_frame_equal(app.session_state["portfolio_data"], original)
+        assert app.session_state["portfolio_editor_version"] == 0
+        assert app.json
     finally:
         st.cache_data.clear()

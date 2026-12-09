@@ -96,8 +96,8 @@ with portfolio_tab:
         st.session_state.portfolio_editor_version = 0
 
     st.caption(
-        "Search stocks, ETFs and cryptocurrencies by name or ticker, or enter a Yahoo Finance symbol "
-        "directly in the table. Use instruments quoted in the same currency: "
+        "Search stocks, ETFs and cryptocurrencies by name or ticker, or use Add by ticker. "
+        "Edit allocations in the table. Use instruments quoted in the same currency: "
         "currency conversion is not included."
     )
     with st.form("asset_search_form"):
@@ -148,11 +148,19 @@ with portfolio_tab:
             st.caption("New instruments start at 0%. Adjust the table to keep the total at 100%.")
             add_submitted = st.form_submit_button("Add to portfolio", key="add_asset")
 
+    with st.expander("Add by ticker"):
+        with st.form("manual_asset_form"):
+            manual_ticker = st.text_input(
+                "Yahoo Finance ticker", placeholder="BTC-USD, AAPL...",
+                max_chars=32, key="manual_ticker",
+            )
+            manual_submitted = st.form_submit_button("Add ticker", key="add_manual_asset")
+
     version = st.session_state.portfolio_editor_version
     edited_portfolio = st.data_editor(
         st.session_state.portfolio_data,
-        num_rows="dynamic", width="stretch", hide_index=True,
-        key=f"portfolio_editor_{version}",
+        num_rows="fixed", width="stretch", hide_index=True,
+        disabled=["Ticker"], key=f"portfolio_editor_{version}",
         column_config={
             "Ticker": st.column_config.TextColumn("Ticker", required=True),
             "Weight (%)": st.column_config.NumberColumn(
@@ -162,14 +170,17 @@ with portfolio_tab:
     )
 
     # Apply structural changes to the current editor result, preserving edited weights.
-    if add_submitted:
+    if add_submitted or manual_submitted:
+        candidate = (selected_ticker if add_submitted else manual_ticker).strip().upper()
         existing = edited_portfolio["Ticker"].fillna("").astype(str).str.strip().str.upper()
-        if selected_ticker in existing.tolist():
-            st.info("This ticker is already in your portfolio.")
+        if not candidate:
+            st.error("Enter a ticker before adding an asset.")
+        elif candidate in existing.tolist():
+            st.error("This ticker is already in your portfolio. Edit its existing weight instead.")
         else:
             st.session_state.portfolio_data = pd.concat([
                 edited_portfolio,
-                pd.DataFrame({"Ticker": [selected_ticker], "Weight (%)": [0.0]}),
+                pd.DataFrame({"Ticker": [candidate], "Weight (%)": [0.0]}),
             ], ignore_index=True)
             st.session_state.portfolio_editor_version += 1
             st.rerun()

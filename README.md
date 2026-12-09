@@ -569,6 +569,8 @@ The frozen `v2.0.0` release remains unchanged. This extension adds Yahoo Finance
 `CRYPTOCURRENCY` search results alongside stocks and ETFs, with examples such
 as `BTC-USD` and `ETH-USD`. They use the existing zero-weight add/remove flow,
 manual allocations and data provider; no new paid service or dependency.
+The user subsequently confirmed the crypto extension works on Azure after
+commit `e34bbd9`; duplicate addition was reported as the remaining UI issue.
 This covers spot price histories offered by the provider, not every asset,
 wallet, exchange balance, derivative, bond, staking yield or tax calculation.
 
@@ -627,6 +629,29 @@ without access. Public visibility has not been changed by this patch.
 Sources: [yfinance search](https://ranaroussi.github.io/yfinance/reference/api/yfinance.Search.html),
 [yfinance download](https://ranaroussi.github.io/yfinance/reference/yfinance.functions.html),
 [crypto/stock trading calendars](https://help.coinbase.com/en-gb/trading-and-funding/trading-hours-market-closures).
+
+## Duplicate-add correction — prepared after crypto support
+
+The user reported that adding an existing holding could leave an empty row
+and require a full refresh. Search additions already had a duplicate guard,
+but the dynamic editor also allowed free row creation. The correction makes
+the table a fixed-row weight editor with read-only tickers: all additions go
+through a controlled button, and removal uses the existing explicit control.
+
+Search-based additions and **Add by ticker** share a normalized duplicate check
+(case and outer whitespace ignored). A duplicate produces a visible error,
+appends no row and keeps the editor/session intact, including edited weights.
+An empty manual ticker is rejected without creating a row. To change the
+allocation of an existing asset, edit its weight; do not add another row.
+The manual fallback now lives under **Add by ticker** instead of a blank
+editable table row. New valid holdings still start at 0%; no automatic
+rebalancing or change to financial calculations is introduced.
+
+Validation: **210 tests pass**, including repeated search/manual duplicates,
+case/whitespace variants, blank input, preserved edited weights and a successful
+addition in the same session after rejection. Exports remain available during
+the duplicate error. Deployment and the user's repeat-add check on Azure
+remain pending; no browser refresh should be necessary to recover from rejection.
 
 ## Version 2 — implementation record
 
